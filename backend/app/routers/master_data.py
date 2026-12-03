@@ -6,14 +6,17 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_business_id
 from app.db import get_db
-from app.models import Customer, Product, Supplier
+from app.models import Customer, InventoryMovement, Product, Supplier, Transaction, TransactionItem
 from app.schemas import (
     CustomerCreate,
     CustomerOut,
+    CustomerUpdate,
     ProductCreate,
     ProductOut,
+    ProductUpdate,
     SupplierCreate,
     SupplierOut,
+    SupplierUpdate,
 )
 
 router = APIRouter(tags=["master-data"])
@@ -49,6 +52,58 @@ def create_customer(
     return customer
 
 
+@router.put("/customers/{customer_id}", response_model=CustomerOut)
+def update_customer(
+    customer_id: uuid.UUID,
+    payload: CustomerUpdate,
+    business_id: uuid.UUID = Depends(get_current_business_id),
+    db: Session = Depends(get_db),
+) -> Customer:
+    customer = (
+        db.query(Customer)
+        .filter(Customer.id == customer_id, Customer.business_id == business_id)
+        .with_for_update()
+        .first()
+    )
+    if customer is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+    customer.name = payload.name
+    customer.phone = payload.phone
+    db.commit()
+    db.refresh(customer)
+    return customer
+
+
+@router.delete("/customers/{customer_id}")
+def delete_customer(
+    customer_id: uuid.UUID,
+    business_id: uuid.UUID = Depends(get_current_business_id),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    customer = (
+        db.query(Customer)
+        .filter(Customer.id == customer_id, Customer.business_id == business_id)
+        .with_for_update()
+        .first()
+    )
+    if customer is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+    has_transactions = (
+        db.query(Transaction.id)
+        .filter(Transaction.business_id == business_id, Transaction.customer_id == customer.id)
+        .first()
+        is not None
+    )
+    if has_transactions:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This customer has linked transaction history and cannot be deleted. The financial history has been preserved.",
+        )
+    db.delete(customer)
+    db.commit()
+    return {"deleted": True}
+
+
 @router.get("/suppliers", response_model=list[SupplierOut])
 def list_suppliers(
     business_id: uuid.UUID = Depends(get_current_business_id),
@@ -77,6 +132,58 @@ def create_supplier(
     db.commit()
     db.refresh(supplier)
     return supplier
+
+
+@router.put("/suppliers/{supplier_id}", response_model=SupplierOut)
+def update_supplier(
+    supplier_id: uuid.UUID,
+    payload: SupplierUpdate,
+    business_id: uuid.UUID = Depends(get_current_business_id),
+    db: Session = Depends(get_db),
+) -> Supplier:
+    supplier = (
+        db.query(Supplier)
+        .filter(Supplier.id == supplier_id, Supplier.business_id == business_id)
+        .with_for_update()
+        .first()
+    )
+    if supplier is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Supplier not found")
+    supplier.name = payload.name
+    supplier.phone = payload.phone
+    db.commit()
+    db.refresh(supplier)
+    return supplier
+
+
+@router.delete("/suppliers/{supplier_id}")
+def delete_supplier(
+    supplier_id: uuid.UUID,
+    business_id: uuid.UUID = Depends(get_current_business_id),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    supplier = (
+        db.query(Supplier)
+        .filter(Supplier.id == supplier_id, Supplier.business_id == business_id)
+        .with_for_update()
+        .first()
+    )
+    if supplier is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Supplier not found")
+    has_transactions = (
+        db.query(Transaction.id)
+        .filter(Transaction.business_id == business_id, Transaction.supplier_id == supplier.id)
+        .first()
+        is not None
+    )
+    if has_transactions:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This supplier has linked purchase history and cannot be deleted. The financial history has been preserved.",
+        )
+    db.delete(supplier)
+    db.commit()
+    return {"deleted": True}
 
 
 @router.get("/products", response_model=list[ProductOut])
@@ -122,3 +229,78 @@ def create_product(
         ) from exc
     db.refresh(product)
     return product
+
+
+@router.put("/products/{product_id}", response_model=ProductOut)
+def update_product(
+    product_id: uuid.UUID,
+    payload: ProductUpdate,
+    business_id: uuid.UUID = Depends(get_current_business_id),
+    db: Session = Depends(get_db),
+) -> Product:
+    product = (
+        db.query(Product)
+        .filter(Product.id == product_id, Product.business_id == business_id)
+        .with_for_update()
+        .first()
+    )
+    if product is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    product.name = payload.name
+    product.sku = payload.sku
+    product.kind = payload.kind
+    product.unit = payload.unit
+    product.track_inventory = payload.track_inventory
+    product.reorder_level = payload.reorder_level
+    product.sale_price = payload.sale_price
+    product.avg_cost = payload.avg_cost
+    product.expiry_date = payload.expiry_date
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"A product with SKU '{payload.sku}' already exists in this business",
+        ) from exc
+    db.refresh(product)
+    return product
+
+
+@router.delete("/products/{product_id}")
+def delete_product(
+    product_id: uuid.UUID,
+    business_id: uuid.UUID = Depends(get_current_business_id),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    product = (
+        db.query(Product)
+        .filter(Product.id == product_id, Product.business_id == business_id)
+        .with_for_update()
+        .first()
+    )
+    if product is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    has_transaction_items = (
+        db.query(TransactionItem.id)
+        .filter(TransactionItem.product_id == product.id)
+        .first()
+        is not None
+    )
+    has_inventory_movements = (
+        db.query(InventoryMovement.id)
+        .filter(
+            InventoryMovement.business_id == business_id,
+            InventoryMovement.product_id == product.id,
+        )
+        .first()
+        is not None
+    )
+    if has_transaction_items or has_inventory_movements:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This product has linked sales, purchases, or stock movement history and cannot be deleted. The history has been preserved.",
+        )
+    db.delete(product)
+    db.commit()
+    return {"deleted": True}

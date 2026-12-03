@@ -89,6 +89,24 @@ class CustomerCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     phone: str | None = Field(default=None, max_length=50)
 
+    @field_validator("name")
+    @classmethod
+    def normalize_customer_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned or not any(character.isalpha() for character in cleaned):
+            raise ValueError("Customer name must contain at least one letter")
+        return cleaned
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_customer_phone(cls, value: str | None) -> str | None:
+        cleaned = value.strip() if value else ""
+        return cleaned or None
+
+
+class CustomerUpdate(CustomerCreate):
+    pass
+
 
 class CustomerOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -102,6 +120,24 @@ class CustomerOut(BaseModel):
 class SupplierCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     phone: str | None = Field(default=None, max_length=50)
+
+    @field_validator("name")
+    @classmethod
+    def normalize_supplier_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned or not any(character.isalpha() for character in cleaned):
+            raise ValueError("Supplier name must contain at least one letter")
+        return cleaned
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_supplier_phone(cls, value: str | None) -> str | None:
+        cleaned = value.strip() if value else ""
+        return cleaned or None
+
+
+class SupplierUpdate(SupplierCreate):
+    pass
 
 
 class SupplierOut(BaseModel):
@@ -123,6 +159,25 @@ class ProductCreate(BaseModel):
     sale_price: Decimal = Field(default=Decimal("0.0000"), ge=Decimal("0"))
     avg_cost: Decimal = Field(default=Decimal("0.0000"), ge=Decimal("0"))
     expiry_date: dt.date | None = None
+
+    @field_validator("name", "sku", "unit")
+    @classmethod
+    def normalize_product_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Product name, SKU, and unit must not be blank")
+        return cleaned
+
+    @field_validator("name")
+    @classmethod
+    def product_name_contains_letter(cls, value: str) -> str:
+        if not any(character.isalpha() for character in value):
+            raise ValueError("Product name must contain at least one letter")
+        return value
+
+
+class ProductUpdate(ProductCreate):
+    pass
 
 
 class ProductOut(BaseModel):

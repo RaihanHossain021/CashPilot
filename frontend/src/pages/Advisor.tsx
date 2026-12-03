@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, formatMoney } from '../api'
 import type { AdvisorAskResponse, BusinessOut } from '../types'
+import { normalizeText, REQUIRED_TEXT_PATTERN, REQUIRED_TEXT_TITLE } from '../validation'
 
 interface AdvisorPageProps {
   business: BusinessOut
@@ -24,7 +25,6 @@ export function AdvisorPage({ business }: AdvisorPageProps) {
   const queryClient = useQueryClient()
   const [question, setQuestion] = useState('')
   const [exchanges, setExchanges] = useState<ExchangeItem[]>([])
-  const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({})
 
   const historyQuery = useQuery({
     queryKey: ['advisor-history'],
@@ -44,14 +44,14 @@ export function AdvisorPage({ business }: AdvisorPageProps) {
   })
 
   const submitQuestion = (rawQ: string) => {
-    const trimmed = rawQ.trim()
+    const trimmed = normalizeText(rawQ)
     if (!trimmed || askMutation.isPending) return
     askMutation.mutate(trimmed)
   }
 
   return (
     <div className="space-y-6 cp-enter">
-      <section className="glass-panel rounded-3xl p-6">
+      <section className="cp-advisor-prompt-panel glass-panel rounded-3xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">AI Advisor</h1>
@@ -82,6 +82,7 @@ export function AdvisorPage({ business }: AdvisorPageProps) {
 
         <form
           className="mt-4 flex flex-col sm:flex-row gap-3"
+          onInput={() => askMutation.reset()}
           onSubmit={(e) => {
             e.preventDefault()
             submitQuestion(question)
@@ -91,6 +92,8 @@ export function AdvisorPage({ business }: AdvisorPageProps) {
             type="text"
             maxLength={500}
             required
+            pattern={REQUIRED_TEXT_PATTERN}
+            title={REQUIRED_TEXT_TITLE}
             disabled={askMutation.isPending}
             placeholder="Ask about cash gaps, affordability, slow stock, or readiness (max 500 chars)..."
             value={question}
@@ -126,9 +129,8 @@ export function AdvisorPage({ business }: AdvisorPageProps) {
       <section className="space-y-4">
         {exchanges.map((item) => {
           const r = item.response
-          const open = Boolean(expandedTools[item.id])
           return (
-            <article key={item.id} className="glass-panel cp-enter rounded-3xl p-6 space-y-4">
+            <article key={item.id} className="cp-advisor-response-panel glass-panel cp-enter rounded-3xl p-6 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
@@ -199,49 +201,6 @@ export function AdvisorPage({ business }: AdvisorPageProps) {
                 </div>
               )}
 
-              <div className="pt-2 border-t border-slate-900/10">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setExpandedTools((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
-                  }
-                  className="cp-btn text-xs font-medium text-[#0d7480] hover:underline"
-                >
-                  {open
-                    ? 'Hide tools used & evidence'
-                    : `Show tools used & evidence (${r.tools_called.length})`}
-                </button>
-
-                {open && (
-                  <div className="mt-3 space-y-2 text-xs">
-                    {r.evidence.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {r.evidence.map((ev) => (
-                          <span
-                            key={ev}
-                            className="px-2 py-0.5 rounded-md bg-teal-900/10 text-[#0d7480] font-mono text-[11px]"
-                          >
-                            {ev}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <div className="space-y-1">
-                      {r.tools_called.map((tc, i) => (
-                        <div
-                          key={`${tc.tool}-${i}`}
-                          className="glass-panel-soft rounded-xl px-3 py-2 flex flex-wrap justify-between gap-2"
-                        >
-                          <span className="font-mono font-medium text-slate-800">{tc.tool}</span>
-                          <span className="text-slate-500 font-mono truncate max-w-md">
-                            {JSON.stringify(tc.args)} → {tc.summary}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
             </article>
           )
         })}
@@ -249,7 +208,7 @@ export function AdvisorPage({ business }: AdvisorPageProps) {
 
       {/* Saved Audit History */}
       {historyQuery.data && historyQuery.data.length > 0 && (
-        <section className="glass-panel rounded-3xl p-6">
+        <section className="cp-advisor-audit-log glass-panel rounded-3xl p-6">
           <h2 className="text-base font-semibold text-slate-900">Recent Advisor Audit Log</h2>
           <div className="mt-3 divide-y divide-slate-900/8">
             {historyQuery.data.slice(0, 6).map((log) => (

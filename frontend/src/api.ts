@@ -11,6 +11,8 @@ import type {
   PartiesBalanceResponse,
   ProductCreatePayload,
   ProductOut,
+  ProductUpdatePayload,
+  PartyUpdatePayload,
   ReadinessResponse,
   ScenarioOptionsResponse,
   ScenarioRequestPayload,
@@ -20,10 +22,14 @@ import type {
   TokenResponse,
   TransactionCreatePayload,
   TransactionOut,
+  UserOut,
 } from './types'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const TOKEN_STORAGE_KEY = 'cashpilot_access_token'
+const OWNER_STORAGE_KEY = 'cashpilot_owner_profile'
+
+export type StoredOwnerProfile = Pick<UserOut, 'name' | 'email'>
 
 export class ApiError extends Error {
   status: number
@@ -45,11 +51,30 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
+export function getStoredOwner(): StoredOwnerProfile | null {
+  const value = localStorage.getItem(OWNER_STORAGE_KEY)
+  if (!value) return null
+  try {
+    const owner = JSON.parse(value) as Partial<StoredOwnerProfile>
+    if (typeof owner.name === 'string' && typeof owner.email === 'string') {
+      return { name: owner.name, email: owner.email }
+    }
+  } catch {
+    localStorage.removeItem(OWNER_STORAGE_KEY)
+  }
+  return null
+}
+
+export function setStoredOwner(owner: StoredOwnerProfile | null): void {
+  if (owner) localStorage.setItem(OWNER_STORAGE_KEY, JSON.stringify(owner))
+  else localStorage.removeItem(OWNER_STORAGE_KEY)
+}
+
 export function formatMoney(decimalStr: string | number | null | undefined, currency: string): string {
   if (decimalStr === null || decimalStr === undefined) return `0.00 ${currency}`
   const num = typeof decimalStr === 'number' ? decimalStr : Number(decimalStr)
   if (!Number.isFinite(num)) return `${decimalStr} ${currency}`
-  return `${num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${currency}`
+  return `${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
 }
 
 export function formatQty(decimalStr: string): string {
@@ -155,6 +180,15 @@ export const api = {
       body: JSON.stringify(payload),
     })
   },
+  updateCustomer(customerId: string, payload: PartyUpdatePayload): Promise<CustomerOut> {
+    return request<CustomerOut>(`/api/v1/customers/${customerId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+  deleteCustomer(customerId: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(`/api/v1/customers/${customerId}`, { method: 'DELETE' })
+  },
   listSuppliers(): Promise<SupplierOut[]> {
     return request<SupplierOut[]>('/api/v1/suppliers')
   },
@@ -164,6 +198,15 @@ export const api = {
       body: JSON.stringify(payload),
     })
   },
+  updateSupplier(supplierId: string, payload: PartyUpdatePayload): Promise<SupplierOut> {
+    return request<SupplierOut>(`/api/v1/suppliers/${supplierId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+  deleteSupplier(supplierId: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(`/api/v1/suppliers/${supplierId}`, { method: 'DELETE' })
+  },
   listProducts(): Promise<ProductOut[]> {
     return request<ProductOut[]>('/api/v1/products')
   },
@@ -172,6 +215,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     })
+  },
+  updateProduct(productId: string, payload: ProductUpdatePayload): Promise<ProductOut> {
+    return request<ProductOut>(`/api/v1/products/${productId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+  deleteProduct(productId: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(`/api/v1/products/${productId}`, { method: 'DELETE' })
   },
   listTransactions(params?: { type?: string; unpaidOnly?: boolean }): Promise<TransactionOut[]> {
     const query = new URLSearchParams()

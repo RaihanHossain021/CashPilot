@@ -45,11 +45,28 @@ export interface CustomerOut {
   phone: string | null;
 }
 
+export interface PartyUpdatePayload {
+  name: string
+  phone: string | null
+}
+
 export interface SupplierOut {
   id: string;
   business_id: string;
   name: string;
   phone: string | null;
+}
+
+export interface ProductUpdatePayload {
+  name: string
+  sku: string
+  kind: 'goods' | 'service'
+  unit: string
+  track_inventory: boolean
+  reorder_level: string
+  sale_price: string
+  avg_cost: string
+  expiry_date: string | null
 }
 
 export interface ProductOut {

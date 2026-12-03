@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ContentAreaBackdrop } from '../components/ContentAreaBackdrop'
 import { api, formatMoney, formatQty, newIdempotencyKey } from '../api'
 import type { BusinessOut, TransactionOut } from '../types'
+import { normalizeText } from '../validation'
 
 interface LedgerPageProps {
   business: BusinessOut
@@ -30,6 +33,20 @@ export function LedgerPage({ business }: LedgerPageProps) {
   const [dueDate, setDueDate] = useState('')
   const [notes, setNotes] = useState('')
 
+  useEffect(() => {
+    const applySearchAction = () => {
+      const query = window.location.hash.split('?')[1]
+      const requestedType = new URLSearchParams(query).get('type')
+      if (requestedType === 'sale' || requestedType === 'purchase' || requestedType === 'expense') {
+        setTxType(requestedType)
+        window.requestAnimationFrame(() => document.querySelector('.cp-ledger-entry-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+      }
+    }
+    applySearchAction()
+    window.addEventListener('hashchange', applySearchAction)
+    return () => window.removeEventListener('hashchange', applySearchAction)
+  }, [])
+
   // Opening cash modal
   const [showOpeningCash, setShowOpeningCash] = useState(false)
   const [openingCashAmount, setOpeningCashAmount] = useState('0')
@@ -40,6 +57,13 @@ export function LedgerPage({ business }: LedgerPageProps) {
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentDate, setPaymentDate] = useState(getTodayIso)
   const [paymentNote, setPaymentNote] = useState('')
+
+  useEffect(() => {
+    if (!showOpeningCash) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [showOpeningCash])
 
   const txQuery = useQuery({
     queryKey: ['transactions', filterType, unpaidOnly],
@@ -65,7 +89,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
         paid_amount: paidAmount || '0',
         expense_amount: txType === 'expense' ? expenseAmount : null,
         idempotency_key: newIdempotencyKey('tx'),
-        notes: notes.trim() || null,
+        notes: normalizeText(notes) || null,
         items:
           txType === 'expense'
             ? []
@@ -104,7 +128,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
         amount: paymentAmount,
         date: paymentDate,
         idempotency_key: newIdempotencyKey('pay'),
-        note: paymentNote.trim() || undefined,
+        note: normalizeText(paymentNote) || undefined,
       })
     },
     onSuccess: () => {
@@ -116,7 +140,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
   })
 
   return (
-    <div className="space-y-6 cp-enter">
+    <div className="cp-ledger-page space-y-6 cp-enter">
       {/* Header + Opening Cash */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -133,9 +157,11 @@ export function LedgerPage({ business }: LedgerPageProps) {
           Set opening cash
         </button>
       </div>
+      {openingCashMutation.isSuccess && <p role="status" className="text-xs text-emerald-700">Opening cash saved.</p>}
+      {paymentMutation.isSuccess && <p role="status" className="text-xs text-emerald-700">Payment recorded successfully.</p>}
 
       {/* Create Transaction Form */}
-      <section className="glass-panel rounded-3xl p-6">
+      <section className="cp-ledger-entry-panel glass-panel rounded-3xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-slate-900">Record entry</h2>
           <div className="flex rounded-xl bg-slate-900/[0.05] p-1">
@@ -144,8 +170,19 @@ export function LedgerPage({ business }: LedgerPageProps) {
                 key={t}
                 type="button"
                 onClick={() => {
+                  if (t === txType) return
                   setTxType(t)
                   setPartyId('')
+                  setProductId('')
+                  setQty('1')
+                  setUnitPrice('')
+                  setExpenseAmount('')
+                  setDiscount('0')
+                  setPaidAmount('0')
+                  setTxDate(getTodayIso())
+                  setDueDate('')
+                  setNotes('')
+                  createTxMutation.reset()
                 }}
                 className={`cp-btn px-3.5 py-1.5 rounded-lg text-xs font-medium capitalize ${
                   txType === t ? 'bg-[#13252f] text-white' : 'text-slate-600'
@@ -159,6 +196,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
 
         <form
           className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+          onInput={() => createTxMutation.reset()}
           onSubmit={(e) => {
             e.preventDefault()
             createTxMutation.mutate()
@@ -325,10 +363,11 @@ export function LedgerPage({ business }: LedgerPageProps) {
             {createTxMutation.error.message}
           </p>
         )}
+        {createTxMutation.isSuccess && <p role="status" className="mt-3 text-xs text-emerald-700">{txType === 'expense' ? 'Expense' : txType === 'purchase' ? 'Purchase' : 'Sale'} posted successfully.</p>}
       </section>
 
       {/* Transactions Table */}
-      <section className="glass-panel rounded-3xl p-6">
+      <section className="cp-ledger-history-panel glass-panel rounded-3xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-slate-900">Posted transactions</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -432,19 +471,21 @@ export function LedgerPage({ business }: LedgerPageProps) {
       </section>
 
       {/* Opening Cash Modal */}
-      {showOpeningCash && (
+      {showOpeningCash && createPortal((
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 backdrop-blur-sm p-4"
+          className="cp-app-shell fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/45 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="opening-cash-title"
         >
-          <div className="glass-panel cp-enter w-full max-w-sm rounded-2xl p-6 bg-white/90">
-            <h3 className="text-base font-semibold text-slate-900">Set Opening Cash</h3>
+          <div className="glass-panel cp-enter my-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl bg-white/90 p-6">
+            <h3 id="opening-cash-title" className="text-base font-semibold text-slate-900">Set Opening Cash</h3>
             <p className="text-xs text-slate-500 mt-1">
               Upserts your business opening cash balance without double-counting.
             </p>
             <form
               className="mt-4 space-y-3"
+              onInput={() => openingCashMutation.reset()}
               onSubmit={(e) => {
                 e.preventDefault()
                 openingCashMutation.mutate()
@@ -489,24 +530,28 @@ export function LedgerPage({ business }: LedgerPageProps) {
                 </button>
               </div>
             </form>
+            {openingCashMutation.isError && <p role="alert" className="mt-3 text-xs text-red-700">{openingCashMutation.error.message}</p>}
           </div>
         </div>
-      )}
+      ), document.body)}
 
       {/* Record Payment Modal */}
-      {payingTx && (
+      {payingTx && <>
+        <ContentAreaBackdrop />
+        {createPortal((
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 backdrop-blur-sm p-4"
+          className="cp-app-shell pointer-events-none fixed inset-0 z-[2000] flex min-h-screen min-h-[100dvh] items-center justify-center overflow-y-auto p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="glass-panel cp-enter w-full max-w-sm rounded-2xl p-6 bg-white/90">
+          <div className="glass-panel cp-enter pointer-events-auto w-full max-w-sm rounded-2xl p-6 bg-white/90">
             <h3 className="text-base font-semibold text-slate-900">Record Payment</h3>
             <p className="text-xs text-slate-500 mt-1">
               Remaining balance: {formatMoney(payingTx.balance_due, business.currency)}
             </p>
             <form
               className="mt-4 space-y-3"
+              onInput={() => paymentMutation.reset()}
               onSubmit={(e) => {
                 e.preventDefault()
                 paymentMutation.mutate()
@@ -565,7 +610,8 @@ export function LedgerPage({ business }: LedgerPageProps) {
             </form>
           </div>
         </div>
-      )}
+      ), document.body)}
+      </>}
     </div>
   )
 }
