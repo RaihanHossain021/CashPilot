@@ -121,6 +121,12 @@ def _handle_get_financial_snapshot(
         key=lambda i: i.stock_value,
         reverse=True,
     )[:MAX_PARTIES_RETURNED]
+    top_inventory = sorted(
+        inv.items,
+        key=lambda i: (i.stock_value, i.on_hand_qty),
+        reverse=True,
+    )[:10]
+    total_units = q4(sum((item.on_hand_qty for item in inv.items), ZERO))
 
     record_ids = [
         item["customer_id"]
@@ -130,7 +136,7 @@ def _handle_get_financial_snapshot(
         item["supplier_id"]
         for item in top_payables
         if item["supplier_id"] is not None
-    ] + [str(item.product_id) for item in slow_items]
+    ] + [str(item.product_id) for item in top_inventory]
 
     return {
         "currency": str(cash_pos["currency"]),
@@ -142,10 +148,24 @@ def _handle_get_financial_snapshot(
         "we_owe_suppliers": str(pay["total"]),
         "overdue_payables": str(pay["overdue_amount"]),
         "total_stock_value": str(inv.total_stock_value),
+        "total_inventory_units": str(total_units),
         "slow_stock_value_flagged": str(inv.slow_stock_value_flagged),
         "trapped_internal_capital": str(trapped_capital),
         "top_overdue_customers": top_overdue,
         "top_payables": top_payables,
+        "inventory_items": [
+            {
+                "product_id": str(item.product_id),
+                "name": _sanitize_label(item.name),
+                "sku": _sanitize_label(item.sku, 32),
+                "unit": _sanitize_label(item.unit, 20),
+                "on_hand_qty": str(item.on_hand_qty),
+                "stock_value": str(item.stock_value),
+                "slow_stock": item.slow_stock,
+                "low_stock": item.low_stock,
+            }
+            for item in top_inventory
+        ],
         "top_slow_stock": [
             {
                 "product_id": str(item.product_id),
@@ -207,6 +227,15 @@ def _handle_forecast_cash(
                 "record_id": str(c.record_id) if c.record_id else None,
             }
             for c in fc.causes[:MAX_PARTIES_RETURNED]
+        ],
+        "chart_series": [
+            {
+                "date": d.date.isoformat(),
+                "baseline": str(d.closing_cash),
+                "simulated": None,
+                "reserve": str(fc.min_cash_reserve),
+            }
+            for d in fc.daily[:14]
         ],
         "next_days": [
             {
@@ -340,6 +369,7 @@ def _handle_run_scenario(
         "currency": res.currency,
         "scenario_type": res.scenario_type,
         "horizon_days": res.baseline.horizon_days,
+        "min_cash_reserve": str(res.baseline.min_cash_reserve),
         "baseline_lowest_cash": str(res.baseline.lowest_cash_amount),
         "baseline_lowest_date": res.baseline.lowest_cash_date.isoformat(),
         "baseline_gap_vs_reserve": str(res.baseline.estimated_cash_gap_vs_reserve),
@@ -353,6 +383,16 @@ def _handle_run_scenario(
         "moved_beyond_horizon": res.impact.moved_beyond_horizon,
         "affordable_above_reserve": res.impact.affordable_above_reserve,
         "assumption_note": res.impact.assumption_note,
+        "scenario_params": req.model_dump(mode="json", exclude_none=True),
+        "chart_series": [
+            {
+                "date": b_day.date.isoformat(),
+                "baseline": str(b_day.closing_cash),
+                "simulated": str(res.simulated.daily[idx].closing_cash),
+                "reserve": str(res.baseline.min_cash_reserve),
+            }
+            for idx, b_day in enumerate(res.baseline.daily[:14])
+        ],
         "record_ids": [
             str(c.record_id)
             for c in res.simulated.causes[:MAX_PARTIES_RETURNED]

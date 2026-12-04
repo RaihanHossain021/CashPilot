@@ -332,6 +332,12 @@ export interface SeedDemoResponse {
   reference_date: string;
 }
 
+export interface StarterCatalogResponse {
+  customers_added: number;
+  suppliers_added: number;
+  products_added: number;
+}
+
 export interface AdvisorFigureOut {
   label: string;
   value: string;
@@ -346,15 +352,38 @@ export interface AdvisorToolCallOut {
   summary: string;
 }
 
+export interface AdvisorTableRowOut {
+  name: string;
+  qty_label: string;
+  value: string;
+  unit: string;
+  status: string | null;
+}
+
+export interface AdvisorChartPointOut {
+  date: string;
+  baseline: string;
+  simulated: string | null;
+  reserve: string;
+}
+
 export interface AdvisorAskResponse {
   summary: string;
+  headline: string | null;
+  status_label: string | null;
+  status_tone: 'green' | 'amber' | 'red' | 'neutral' | null;
   figures: AdvisorFigureOut[];
+  table_rows: AdvisorTableRowOut[];
+  chart_series: AdvisorChartPointOut[];
+  suggested_scenario: ScenarioRequestPayload | null;
   evidence: string[];
   assumptions: string[];
   limitations: string[];
   tools_called: AdvisorToolCallOut[];
   number_check_passed: boolean;
   fallback_used: boolean;
+  off_topic: boolean;
+  has_limited_data: boolean;
   log_id: string;
 }
 

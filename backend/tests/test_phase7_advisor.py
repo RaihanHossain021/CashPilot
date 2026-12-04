@@ -215,7 +215,8 @@ def test_advisor_retry_fallback_malformed_timeout_and_cap(db_session: Session) -
     )
     assert res_fb.number_check_passed is False
     assert res_fb.fallback_used is True
-    assert "70000.0000" in res_fb.summary
+    assert "41,000" in res_fb.summary
+    assert any(f.value == Decimal("70000.0000") for f in res_fb.figures)
 
     # 3. Malformed JSON / Timeout -> deterministic fallback
     mock_timeout = ScriptedMockLLM(
@@ -260,7 +261,10 @@ def test_advisor_retry_fallback_malformed_timeout_and_cap(db_session: Session) -
     assert db_session.query(AdvisorLog).filter(AdvisorLog.business_id == biz_id).count() == 4
 
 
-def test_prompt_injection_and_out_of_scope_cases(client: TestClient, db_session: Session) -> None:
+def test_prompt_injection_and_out_of_scope_cases(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.advisor.agent.has_configured_gemini_key", lambda: False)
     rate_limiter.reset()
     token = client.post(
         "/api/v1/auth/register",

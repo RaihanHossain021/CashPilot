@@ -177,7 +177,7 @@ export function InventoryPage() {
           </div>
           <div className="cp-inventory-metric-card glass-panel rounded-2xl p-5">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-medium text-slate-500">Slow-stock value flagged</p>
+              <p className="text-xs font-medium text-slate-500">Slow-Moving Stock Value</p>
               <InventoryMetricIcon name="slow" />
             </div>
             <p className="mt-1.5 text-xl font-semibold tabular-nums text-amber-700">
@@ -204,6 +204,7 @@ export function InventoryPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <section id="inventory-add-product" className="lg:col-span-7 glass-panel rounded-3xl p-6">
           <h2 className="text-base font-semibold text-slate-900">Add product</h2>
+          <p className="mt-0.5 text-xs text-slate-500">Set your selling price.</p>
           <form
             className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3"
             onInput={() => { createProductMutation.reset(); setProductFeedback('') }}
@@ -241,53 +242,75 @@ export function InventoryPage() {
               <option value="goods">Goods</option>
               <option value="service">Service</option>
             </select>
-            <input
-              type="text"
-              required
-              pattern={REQUIRED_TEXT_PATTERN}
-              title={REQUIRED_TEXT_TITLE}
-              placeholder="Unit"
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-              className="cp-input rounded-xl px-3 py-2 text-sm"
-            />
-            <input
-              type="number"
-              required
-              min="0"
-              step="0.01"
-              placeholder="Unit price"
-              value={salePrice}
-              onChange={(e) => setSalePrice(e.target.value)}
-              className="cp-input rounded-xl px-3 py-2 text-sm tabular-nums"
-            />
-            <input
-              type="number"
-              required
-              min="0"
-              step="0.01"
-              placeholder="Initial cost"
-              value={avgCost}
-              onChange={(e) => setAvgCost(e.target.value)}
-              className="cp-input rounded-xl px-3 py-2 text-sm tabular-nums"
-            />
-            <input
-              type="number"
-              required
-              min="0"
-              step="1"
-              placeholder="Reorder level"
-              value={reorderLevel}
-              onChange={(e) => setReorderLevel(e.target.value)}
-              className="cp-input rounded-xl px-3 py-2 text-sm tabular-nums"
-            />
-            <button
-              type="submit"
-              disabled={createProductMutation.isPending}
-              className="cp-btn col-span-2 rounded-xl bg-[#0d7480] text-white text-sm font-medium py-2 hover:bg-[#0a5c66]"
-            >
-              Add product
-            </button>
+            <label className="block text-xs">
+              <span className="mb-1 block text-[11px] font-medium text-slate-500">
+                Unit type (e.g., pcs, kg)
+              </span>
+              <input
+                type="text"
+                required
+                pattern={REQUIRED_TEXT_PATTERN}
+                title={REQUIRED_TEXT_TITLE}
+                placeholder="Unit type (e.g., pcs, kg)"
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+                className="cp-input w-full rounded-xl px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block text-xs">
+              <span className="mb-1 block text-[11px] font-medium text-slate-500">
+                Customer selling price
+              </span>
+              <input
+                type="number"
+                required
+                min="0"
+                step="0.01"
+                placeholder="Customer selling price"
+                value={salePrice}
+                onChange={(e) => setSalePrice(e.target.value)}
+                className="cp-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
+              />
+            </label>
+            <label className="block text-xs">
+              <span className="mb-1 block text-[11px] font-medium text-slate-500">
+                Default supplier cost
+              </span>
+              <input
+                type="number"
+                required
+                min="0"
+                step="0.01"
+                placeholder="Default supplier cost"
+                value={avgCost}
+                onChange={(e) => setAvgCost(e.target.value)}
+                className="cp-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
+              />
+            </label>
+            <label className="block text-xs">
+              <span className="mb-1 block text-[11px] font-medium text-slate-500">
+                Low-Stock Alert Limit
+              </span>
+              <input
+                type="number"
+                required
+                min="0"
+                step="1"
+                placeholder="Low-Stock Alert Limit"
+                value={reorderLevel}
+                onChange={(e) => setReorderLevel(e.target.value)}
+                className="cp-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
+              />
+            </label>
+            <div className="col-span-2 sm:col-span-1 flex items-end">
+              <button
+                type="submit"
+                disabled={createProductMutation.isPending}
+                className="cp-btn w-full rounded-xl bg-[#0d7480] text-white text-sm font-medium py-2 hover:bg-[#0a5c66]"
+              >
+                Add product
+              </button>
+            </div>
           </form>
           {createProductMutation.isError && (
             <p role="alert" className="mt-2 text-xs text-red-700">{createProductMutation.error.message}</p>
@@ -295,7 +318,8 @@ export function InventoryPage() {
         </section>
 
         <section className="lg:col-span-5 glass-panel rounded-3xl p-6">
-          <h2 className="text-base font-semibold text-slate-900">Record opening stock</h2>
+          <h2 className="text-base font-semibold text-slate-900">Add Starting Stock</h2>
+          <p className="mt-0.5 text-xs text-slate-500">Enter stock &amp; supplier cost.</p>
           <form
             className="mt-4 space-y-3"
             onInput={() => openingStockMutation.reset()}
@@ -318,33 +342,43 @@ export function InventoryPage() {
               ))}
             </select>
             <div className="grid grid-cols-2 gap-3">
-              <input
-                type="number"
-                required
-                min="0.0001"
-                step="any"
-              placeholder="Quantity"
-                value={openingQty}
-                onChange={(e) => setOpeningQty(e.target.value)}
-                className="cp-input rounded-xl px-3 py-2 text-sm tabular-nums"
-              />
-              <input
-                type="number"
-                required
-                min="0"
-                step="0.01"
-                placeholder="Unit cost"
-                value={openingCost}
-                onChange={(e) => setOpeningCost(e.target.value)}
-                className="cp-input rounded-xl px-3 py-2 text-sm tabular-nums"
-              />
+              <label className="block text-xs">
+                <span className="mb-1 block text-[11px] font-medium text-slate-500">
+                  Quantity on hand
+                </span>
+                <input
+                  type="number"
+                  required
+                  min="0.0001"
+                  step="any"
+                  placeholder="Quantity on hand"
+                  value={openingQty}
+                  onChange={(e) => setOpeningQty(e.target.value)}
+                  className="cp-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
+                />
+              </label>
+              <label className="block text-xs">
+                <span className="mb-1 block text-[11px] font-medium text-slate-500">
+                  Supplier purchase cost (per unit)
+                </span>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="0.01"
+                  placeholder="Supplier purchase cost (per unit)"
+                  value={openingCost}
+                  onChange={(e) => setOpeningCost(e.target.value)}
+                  className="cp-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
+                />
+              </label>
             </div>
             <button
               type="submit"
               disabled={openingStockMutation.isPending}
               className="cp-btn w-full rounded-xl bg-[#13252f] text-white text-sm font-medium py-2"
             >
-              Post opening stock
+              Add to Inventory
             </button>
           </form>
           {openingStockMutation.isError && <p role="alert" className="mt-2 text-xs text-red-700">{openingStockMutation.error.message}</p>}
@@ -358,13 +392,13 @@ export function InventoryPage() {
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-900/10 text-xs uppercase text-slate-500">
               <tr>
-                <th className="py-2.5 pr-4">Product</th>
-                <th className="py-2.5 pr-4 text-right">On hand</th>
-                <th className="py-2.5 pr-4 text-right">Avg cost</th>
-                <th className="py-2.5 pr-4 text-right">Stock value</th>
-                <th className="py-2.5 pr-4 text-right">Daily velocity</th>
-                <th className="py-2.5 pr-4 text-right">Days of stock</th>
-                <th className="py-2.5 text-right">Flags</th>
+                <th className="py-2.5 pr-4">Product / SKU</th>
+                <th className="py-2.5 pr-4 text-right">Qty on hand</th>
+                <th className="py-2.5 pr-4 text-right">Avg. supplier cost</th>
+                <th className="py-2.5 pr-4 text-right">Total value</th>
+                <th className="py-2.5 pr-4 text-right">Avg. daily sales</th>
+                <th className="py-2.5 pr-4 text-right">Est. days left</th>
+                <th className="py-2.5 text-right">Status</th>
                 <th className="py-2.5 pl-4 text-right">Actions</th>
               </tr>
             </thead>

@@ -20,7 +20,14 @@ from app.advisor.llm import AdvisorLLM, GeminiAdvisorLLM, has_configured_gemini_
 from app.advisor.tools import TOOL_REGISTRY, execute_tool
 from app.config import settings
 from app.models import AdvisorLog
-from app.schemas import AdvisorAskResponse, AdvisorFigureOut, AdvisorToolCallOut
+from app.schemas import (
+    AdvisorAskResponse,
+    AdvisorChartPointOut,
+    AdvisorFigureOut,
+    AdvisorTableRowOut,
+    AdvisorToolCallOut,
+    ScenarioRequest,
+)
 
 MAX_TOOL_CALLS = 6
 ALLOWED_HORIZON_NUMBERS = {Decimal("7"), Decimal("14"), Decimal("30")}
@@ -43,8 +50,12 @@ LOAN_INTENT_RE = re.compile(
     r"\b(loan|borrow|borrowing|credit\s+line|overdraft|microfinance|approve|eligible)\b",
     re.IGNORECASE,
 )
+STOCK_INTENT_RE = re.compile(
+    r"\b(stock|inventory|quantity|qty|units?|items?|products?|goods|grocer(?:y|ies)|on\s+hand|restock)\b",
+    re.IGNORECASE,
+)
 FINANCE_KEYWORDS_RE = re.compile(
-    r"\b(cash|flow|gap|shortage|afford|purchase|buy|stock|inventory|slow|dues|receivable|payable|supplier|customer|profit|margin|sales|revenue|expense|readiness|reserve|scenario|loan|borrow|money|balance|forecast|week|month|business|owe|payment)\b",
+    r"\b(cash|flow|gap|shortage|afford|purchase|buy|stock|inventory|slow|dues|receivable|payable|supplier|customer|profit|margin|sales|revenue|expense|readiness|reserve|scenario|loan|borrow|money|balance|forecast|week|month|business|owe|payment|quantity|qty|units?|items?|products?|goods|grocer(?:y|ies)|reorder|on\s+hand|worth|value|cost|price|sell|sold|restock)\b",
     re.IGNORECASE,
 )
 
@@ -252,6 +263,108 @@ def _build_evidence(tool_records: list[tuple[str, dict[str, Any]]]) -> list[str]
     return evidence
 
 
+def _fmt_whole_money(val: Decimal, currency: str) -> str:
+    rounded = int(val.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    sym = "৳" if currency.upper() == "BDT" else ("$" if currency.upper() == "USD" else f"{currency} ")
+    if rounded < 0:
+        return f"-{sym}{abs(rounded):,}"
+    return f"{sym}{rounded:,}"
+
+
+def _fmt_whole_qty(val: Decimal) -> str:
+    if val == val.to_integral_value():
+        return f"{int(val):,}"
+    return f"{val.normalize():f}"
+
+
+def _extract_ui_artifacts(
+    question: str,
+    executed_results: dict[str, dict[str, Any]],
+) -> tuple[
+    list[AdvisorTableRowOut],
+    list[AdvisorChartPointOut],
+    ScenarioRequest | None,
+    str | None,
+    str | None,
+    bool,
+]:
+    snap = executed_results.get("get_financial_snapshot", {})
+    fc = executed_results.get("forecast_cash", {})
+    sc = executed_results.get("run_scenario", {})
+    currency = str(snap.get("currency") or fc.get("currency") or sc.get("currency") or "BDT")
+
+    cov = snap.get("data_coverage") or {}
+    has_limited_data = bool(
+        cov.get("incomplete_data") or cov.get("limited_data") or fc.get("limited_data")
+    )
+
+    chart_series: list[AdvisorChartPointOut] = []
+    if sc and "error" not in sc and sc.get("chart_series"):
+        chart_series = [AdvisorChartPointOut.model_validate(p) for p in sc["chart_series"]]
+    elif fc and fc.get("chart_series"):
+        chart_series = [AdvisorChartPointOut.model_validate(p) for p in fc["chart_series"]]
+
+    suggested_scenario: ScenarioRequest | None = None
+    if sc and "error" not in sc and sc.get("scenario_params"):
+        try:
+            suggested_scenario = ScenarioRequest.model_validate(sc["scenario_params"])
+        except Exception:
+            suggested_scenario = None
+
+    table_rows: list[AdvisorTableRowOut] = []
+    q_lower = question.lower()
+    if STOCK_INTENT_RE.search(question) or "stock" in q_lower:
+        for it in snap.get("inventory_items") or []:
+            status_txt = "Slow" if it.get("slow_stock") else ("Low" if it.get("low_stock") else "Healthy")
+            qty_num = Decimal(str(it.get("on_hand_qty", "0")))
+            table_rows.append(
+                AdvisorTableRowOut(
+                    name=str(it.get("name", "")),
+                    qty_label=f"{_fmt_whole_qty(qty_num)} {it.get('unit', '')}".strip(),
+                    value=Decimal(str(it.get("stock_value", "0"))),
+                    unit=currency,
+                    status=status_txt,
+                )
+            )
+    elif any(w in q_lower for w in ("due", "dues", "owe", "receivable", "payable", "supplier", "customer")):
+        for p in snap.get("top_overdue_customers") or []:
+            table_rows.append(
+                AdvisorTableRowOut(
+                    name=str(p.get("name", "")),
+                    qty_label=f"Due {p['earliest_due_date']}" if p.get("earliest_due_date") else "Overdue",
+                    value=Decimal(str(p.get("overdue_amount", "0"))),
+                    unit=currency,
+                    status="Overdue",
+                )
+            )
+        for p in snap.get("top_payables") or []:
+            table_rows.append(
+                AdvisorTableRowOut(
+                    name=str(p.get("name", "")),
+                    qty_label=f"Due {p['earliest_due_date']}" if p.get("earliest_due_date") else "Open bill",
+                    value=Decimal(str(p.get("balance_due", "0"))),
+                    unit=currency,
+                    status="Payable",
+                )
+            )
+
+    status_label: str | None = None
+    status_tone: str | None = None
+    if sc and "error" not in sc and sc.get("affordable_above_reserve") is not None:
+        if sc["affordable_above_reserve"]:
+            status_label, status_tone = "Covered", "green"
+        else:
+            status_label, status_tone = "Breaches reserve", "red"
+    elif fc:
+        gap_r = Decimal(str(fc.get("estimated_cash_gap_vs_reserve", "0")))
+        if gap_r > Decimal("0"):
+            status_label, status_tone = "Gap projected", "amber"
+        else:
+            status_label, status_tone = "Healthy", "green"
+
+    return table_rows, chart_series, suggested_scenario, status_label, status_tone, has_limited_data
+
+
 def _deterministic_fallback(
     question: str,
     db: Session,
@@ -319,28 +432,27 @@ def _deterministic_fallback(
 
     if LOAN_INTENT_RE.search(question):
         summary = (
-            f"CashPilot cannot approve or reject loans; a lender decides eligibility. "
-            f"Currently you have {cash} {currency} cash on hand, a 14-day projected cash gap "
-            f"of {gap_res} {currency} below reserve (lowest balance {lowest_cash} {currency} on "
-            f"{lowest_date}), and {trapped} {currency} in trapped internal capital "
-            f"({slow_stock} {currency} slow stock plus {overdue} {currency} overdue dues) to explore first."
+            f"CashPilot cannot approve loans; a lender decides eligibility. You have "
+            f"{_fmt_whole_money(cash, currency)} cash on hand and {_fmt_whole_money(trapped, currency)} "
+            f"in trapped internal capital against a {_fmt_whole_money(gap_res, currency)} reserve gap."
         )
     elif "run_scenario" in executed_results and "error" not in executed_results["run_scenario"]:
         sc = executed_results["run_scenario"]
         sim_low = Decimal(str(sc.get("simulated_lowest_cash", "0")))
         sim_date = str(sc.get("simulated_lowest_date", lowest_date))
+        reserve_val = Decimal(str(sc.get("min_cash_reserve", snap.get("min_cash_reserve", "0"))))
         affordable = sc.get("affordable_above_reserve")
-        afford_txt = (
-            "remains above your safety reserve"
-            if affordable
-            else "breaches your safety reserve"
-        )
-        summary = (
-            f"Running this scenario leaves a lowest projected balance of {sim_low} {currency} on "
-            f"{sim_date}, which {afford_txt}. You currently hold {cash} {currency} cash on hand "
-            f"and {trapped} {currency} in trapped internal capital ({slow_stock} {currency} slow stock "
-            f"and {overdue} {currency} overdue dues)."
-        )
+        buffer_diff = sim_low - reserve_val
+        if affordable:
+            summary = (
+                f"Yes, this keeps you {_fmt_whole_money(buffer_diff, currency)} above your safety reserve "
+                f"(lowest balance {_fmt_whole_money(sim_low, currency)} on {sim_date})."
+            )
+        else:
+            summary = (
+                f"Not without strain—this leaves a {_fmt_whole_money(abs(buffer_diff), currency)} shortfall "
+                f"below your safety reserve on {sim_date}."
+            )
         figures.append(
             AdvisorFigureOut(
                 label="Simulated lowest cash",
@@ -356,8 +468,8 @@ def _deterministic_fallback(
         gp = Decimal(str(ps.get("gross_profit", "0")))
         margin = Decimal(str(ps.get("gross_margin_pct", "0")))
         summary = (
-            f"Over the selected period, net sales are {net_sales} {currency}, gross profit is "
-            f"{gp} {currency} ({margin}% margin), and current cash on hand is {cash} {currency}."
+            f"Net sales are {_fmt_whole_money(net_sales, currency)} with {_fmt_whole_money(gp, currency)} "
+            f"gross profit ({margin:.1f}% margin)."
         )
         figures.extend(
             [
@@ -377,19 +489,41 @@ def _deterministic_fallback(
                 ),
             ]
         )
+    elif STOCK_INTENT_RE.search(question):
+        total_stock_val = Decimal(str(snap.get("total_stock_value", "0")))
+        total_units = Decimal(str(snap.get("total_inventory_units", "0")))
+        item_count = len(snap.get("inventory_items") or [])
+        summary = (
+            f"You have {_fmt_whole_qty(total_units)} units across {item_count} tracked items "
+            f"worth {_fmt_whole_money(total_stock_val, currency)}."
+        )
+        figures.extend(
+            [
+                AdvisorFigureOut(
+                    label="Total inventory units",
+                    value=total_units,
+                    unit="units",
+                    tool="get_financial_snapshot",
+                    field="total_inventory_units",
+                ),
+                AdvisorFigureOut(
+                    label="Total stock value",
+                    value=total_stock_val,
+                    unit=currency,
+                    tool="get_financial_snapshot",
+                    field="total_stock_value",
+                ),
+            ]
+        )
     elif gap_res > Decimal("0"):
         summary = (
-            f"Cash on hand is {cash} {currency}, and your 14-day forecast projects a cash gap of "
-            f"{gap_res} {currency} below reserve ({gap_zero} {currency} below zero), reaching "
-            f"{lowest_cash} {currency} on {lowest_date}. Before borrowing, you have {trapped} "
-            f"{currency} in trapped internal capital ({slow_stock} {currency} in slow stock and "
-            f"{overdue} {currency} in overdue customer dues)."
+            f"A 14-day cash gap of {_fmt_whole_money(gap_res, currency)} below reserve is projected on "
+            f"{lowest_date}; you hold {_fmt_whole_money(trapped, currency)} in slow stock and overdue dues."
         )
     else:
         summary = (
-            f"Cash on hand is {cash} {currency} with no 14-day cash gap projected (lowest balance "
-            f"{lowest_cash} {currency} on {lowest_date}). Overdue dues are {overdue} {currency} "
-            f"and slow stock value is {slow_stock} {currency}."
+            f"Cash on hand is {_fmt_whole_money(cash, currency)} with no 14-day cash gap projected "
+            f"(lowest balance {_fmt_whole_money(lowest_cash, currency)} on {lowest_date})."
         )
 
     figures.extend(
@@ -490,6 +624,9 @@ def ask_advisor(
         )
         return AdvisorAskResponse(
             summary=summary,
+            headline=summary,
+            status_label="Read-only",
+            status_tone="neutral",
             figures=[],
             evidence=[],
             assumptions=[],
@@ -497,6 +634,7 @@ def ask_advisor(
             tools_called=[],
             number_check_passed=True,
             fallback_used=False,
+            off_topic=True,
             log_id=log.id,
         )
 
@@ -521,6 +659,9 @@ def ask_advisor(
         )
         return AdvisorAskResponse(
             summary=summary,
+            headline=summary,
+            status_label="Off-topic",
+            status_tone="neutral",
             figures=[],
             evidence=[],
             assumptions=[],
@@ -528,6 +669,7 @@ def ask_advisor(
             tools_called=[],
             number_check_passed=True,
             fallback_used=False,
+            off_topic=True,
             log_id=log.id,
         )
 
@@ -578,15 +720,25 @@ def ask_advisor(
                 "fallback_used": True,
             },
         )
+        table_rows, chart_series, suggested_sc, status_label, status_tone, has_limited = (
+            _extract_ui_artifacts(question, executed_results)
+        )
         return AdvisorAskResponse(
             summary=summary,
+            headline=summary,
+            status_label=status_label,
+            status_tone=status_tone,
             figures=figures,
+            table_rows=table_rows,
+            chart_series=chart_series,
+            suggested_scenario=suggested_sc,
             evidence=evidence,
             assumptions=assumptions,
             limitations=limitations,
             tools_called=tool_logs,
             number_check_passed=True,
             fallback_used=True,
+            has_limited_data=has_limited,
             log_id=log.id,
         )
 
@@ -734,15 +886,25 @@ def ask_advisor(
                     "fallback_used": True,
                 },
             )
+            table_rows, chart_series, suggested_sc, status_label, status_tone, has_limited = (
+                _extract_ui_artifacts(question, executed_results)
+            )
             return AdvisorAskResponse(
                 summary=summary,
+                headline=summary,
+                status_label=status_label,
+                status_tone=status_tone,
                 figures=figures,
+                table_rows=table_rows,
+                chart_series=chart_series,
+                suggested_scenario=suggested_sc,
                 evidence=evidence,
                 assumptions=assumptions,
                 limitations=limitations,
                 tools_called=tool_logs,
                 number_check_passed=False,
                 fallback_used=True,
+                has_limited_data=has_limited,
                 log_id=log.id,
             )
 
@@ -769,15 +931,25 @@ def ask_advisor(
                 "fallback_used": False,
             },
         )
+        table_rows, chart_series, suggested_sc, status_label, status_tone, has_limited = (
+            _extract_ui_artifacts(question, executed_results)
+        )
         return AdvisorAskResponse(
             summary=parsed.summary,
+            headline=parsed.summary,
+            status_label=status_label,
+            status_tone=status_tone,
             figures=figures,
+            table_rows=table_rows,
+            chart_series=chart_series,
+            suggested_scenario=suggested_sc,
             evidence=evidence,
             assumptions=parsed.assumptions,
             limitations=parsed.limitations,
             tools_called=tool_logs,
             number_check_passed=True,
             fallback_used=False,
+            has_limited_data=has_limited,
             log_id=log.id,
         )
 
@@ -808,14 +980,24 @@ def ask_advisor(
                 "error": type(exc).__name__,
             },
         )
+        table_rows, chart_series, suggested_sc, status_label, status_tone, has_limited = (
+            _extract_ui_artifacts(question, executed_results)
+        )
         return AdvisorAskResponse(
             summary=summary,
+            headline=summary,
+            status_label=status_label,
+            status_tone=status_tone,
             figures=figures,
+            table_rows=table_rows,
+            chart_series=chart_series,
+            suggested_scenario=suggested_sc,
             evidence=evidence,
             assumptions=assumptions,
             limitations=limitations,
             tools_called=tool_logs,
             number_check_passed=False,
             fallback_used=True,
+            has_limited_data=has_limited,
             log_id=log.id,
         )
