@@ -85,6 +85,12 @@ class BusinessOut(BaseModel):
     created_at: dt.datetime
 
 
+class StarterCatalogResponse(BaseModel):
+    customers_added: int
+    suppliers_added: int
+    products_added: int
+
+
 class CustomerCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     phone: str | None = Field(default=None, max_length=50)
@@ -560,15 +566,38 @@ class AdvisorToolCallOut(BaseModel):
     summary: str
 
 
+class AdvisorTableRowOut(BaseModel):
+    name: str
+    qty_label: str
+    value: Decimal
+    unit: str
+    status: str | None = None
+
+
+class AdvisorChartPointOut(BaseModel):
+    date: str
+    baseline: Decimal
+    simulated: Decimal | None = None
+    reserve: Decimal
+
+
 class AdvisorAskResponse(BaseModel):
     summary: str
+    headline: str | None = None
+    status_label: str | None = None
+    status_tone: Literal["green", "amber", "red", "neutral"] | None = None
     figures: list[AdvisorFigureOut]
+    table_rows: list[AdvisorTableRowOut] = Field(default_factory=list)
+    chart_series: list[AdvisorChartPointOut] = Field(default_factory=list)
+    suggested_scenario: ScenarioRequest | None = None
     evidence: list[str]
     assumptions: list[str]
     limitations: list[str]
     tools_called: list[AdvisorToolCallOut]
     number_check_passed: bool
     fallback_used: bool
+    off_topic: bool = False
+    has_limited_data: bool = False
     log_id: uuid.UUID
 
 

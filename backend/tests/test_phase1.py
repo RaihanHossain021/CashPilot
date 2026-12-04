@@ -234,3 +234,30 @@ def test_cash_movement_partial_idempotency_index(db_session: Session) -> None:
     with pytest.raises(IntegrityError):
         db_session.commit()
     db_session.rollback()
+
+
+def test_starter_catalog_populates_and_is_idempotent(client: TestClient) -> None:
+    token = client.post(
+        "/api/v1/auth/register",
+        json={"email": "starter@example.com", "password": "password1234", "name": "Starter Owner"},
+    ).json()["access_token"]
+    client.post(
+        "/api/v1/business",
+        headers=_auth_headers(token),
+        json={"name": "Starter Mart", "vertical": "grocery", "currency": "BDT"},
+    )
+
+    first = client.post("/api/v1/business/starter-catalog", headers=_auth_headers(token))
+    assert first.status_code == 200
+    assert first.json() == {"customers_added": 6, "suppliers_added": 6, "products_added": 6}
+
+    second = client.post("/api/v1/business/starter-catalog", headers=_auth_headers(token))
+    assert second.status_code == 200
+    assert second.json() == {"customers_added": 0, "suppliers_added": 0, "products_added": 0}
+
+    customers = client.get("/api/v1/customers", headers=_auth_headers(token)).json()
+    suppliers = client.get("/api/v1/suppliers", headers=_auth_headers(token)).json()
+    products = client.get("/api/v1/products", headers=_auth_headers(token)).json()
+    assert len(customers) == 6
+    assert len(suppliers) == 6
+    assert len(products) == 6

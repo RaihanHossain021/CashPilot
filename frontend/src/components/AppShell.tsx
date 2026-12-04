@@ -15,9 +15,9 @@ interface AppShellProps {
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: 'dashboard' | 'ledger' | 'parties' | 'inventory' | 'advisor' | 'scenarios'; soon?: boolean }> = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
-  { id: 'ledger', label: 'Ledger', icon: 'ledger' },
-  { id: 'parties', label: 'Parties', icon: 'parties' },
   { id: 'inventory', label: 'Inventory', icon: 'inventory' },
+  { id: 'ledger', label: 'Transactions', icon: 'ledger' },
+  { id: 'parties', label: 'Parties', icon: 'parties' },
   { id: 'advisor', label: 'Advisor', icon: 'advisor' },
   { id: 'scenarios', label: 'Scenario Lab', icon: 'scenarios' },
 ]

@@ -18,6 +18,7 @@ import type {
   ScenarioRequestPayload,
   ScenarioResponse,
   SeedDemoResponse,
+  StarterCatalogResponse,
   SupplierOut,
   TokenResponse,
   TransactionCreatePayload,
@@ -156,6 +157,11 @@ export const api = {
       body: JSON.stringify(payload),
     })
   },
+  seedStarterCatalog(): Promise<StarterCatalogResponse> {
+    return request<StarterCatalogResponse>('/api/v1/business/starter-catalog', {
+      method: 'POST',
+    })
+  },
   getDashboard(days: 14 | 30 = 14): Promise<DashboardResponse> {
     return request<DashboardResponse>(`/api/v1/dashboard?days=${days}`)
   },
@@ -272,6 +278,16 @@ export const api = {
   },
   getAdvisorHistory(): Promise<AdvisorLogOut[]> {
     return request<AdvisorLogOut[]>('/api/v1/advisor/history')
+  },
+  deleteAdvisorHistoryItem(logId: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(`/api/v1/advisor/history/${logId}`, {
+      method: 'DELETE',
+    })
+  },
+  clearAdvisorHistory(): Promise<{ deleted: number }> {
+    return request<{ deleted: number }>('/api/v1/advisor/history', {
+      method: 'DELETE',
+    })
   },
   getScenarioOptions(): Promise<ScenarioOptionsResponse> {
     return request<ScenarioOptionsResponse>('/api/v1/scenarios/options')

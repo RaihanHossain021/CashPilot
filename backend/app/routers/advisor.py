@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.advisor.agent import ask_advisor
@@ -42,3 +42,40 @@ def advisor_history_endpoint(
         .limit(limit)
         .all()
     )
+
+
+@router.delete("/history/{log_id}")
+def delete_advisor_history_item(
+    log_id: uuid.UUID,
+    business_id: uuid.UUID = Depends(get_current_business_id),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    """Delete a single advisor history log entry for the authenticated business."""
+    row = (
+        db.query(AdvisorLog)
+        .filter(AdvisorLog.id == log_id, AdvisorLog.business_id == business_id)
+        .first()
+    )
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Advisor log entry not found",
+        )
+    db.delete(row)
+    db.commit()
+    return {"deleted": True}
+
+
+@router.delete("/history")
+def clear_advisor_history(
+    business_id: uuid.UUID = Depends(get_current_business_id),
+    db: Session = Depends(get_db),
+) -> dict[str, int]:
+    """Delete all advisor history log entries for the authenticated business."""
+    deleted = (
+        db.query(AdvisorLog)
+        .filter(AdvisorLog.business_id == business_id)
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return {"deleted": int(deleted or 0)}

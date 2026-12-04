@@ -11,7 +11,11 @@ interface LedgerPageProps {
 }
 
 function getTodayIso(): string {
-  return new Date().toISOString().slice(0, 10)
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
 }
 
 export function LedgerPage({ business }: LedgerPageProps) {
@@ -76,10 +80,20 @@ export function LedgerPage({ business }: LedgerPageProps) {
   const customersQuery = useQuery({ queryKey: ['customers'], queryFn: api.listCustomers })
   const suppliersQuery = useQuery({ queryKey: ['suppliers'], queryFn: api.listSuppliers })
   const productsQuery = useQuery({ queryKey: ['products'], queryFn: api.listProducts })
+  const todayIso = getTodayIso()
+  const missingProducts = productsQuery.data !== undefined && productsQuery.data.length === 0
+  const missingSuppliers =
+    txType === 'purchase' && suppliersQuery.data !== undefined && suppliersQuery.data.length === 0
 
   const createTxMutation = useMutation({
-    mutationFn: () =>
-      api.createTransaction({
+    mutationFn: () => {
+      if (txDate < todayIso) {
+        throw new Error('Transaction date must be today or an upcoming date.')
+      }
+      if (dueDate && dueDate < txDate) {
+        throw new Error('Due date must be on or after the transaction date.')
+      }
+      return api.createTransaction({
         type: txType,
         customer_id: txType === 'sale' && partyId ? partyId : null,
         supplier_id: txType === 'purchase' && partyId ? partyId : null,
@@ -100,7 +114,8 @@ export function LedgerPage({ business }: LedgerPageProps) {
                   unit_price: unitPrice ? unitPrice : null,
                 },
               ],
-      }),
+      })
+    },
     onSuccess: () => {
       setNotes('')
       setUnitPrice('')
@@ -110,11 +125,15 @@ export function LedgerPage({ business }: LedgerPageProps) {
   })
 
   const openingCashMutation = useMutation({
-    mutationFn: () =>
-      api.setOpeningCash({
+    mutationFn: () => {
+      if (openingCashDate < todayIso) {
+        throw new Error('Opening cash date must be today or an upcoming date.')
+      }
+      return api.setOpeningCash({
         amount: openingCashAmount,
         date: openingCashDate,
-      }),
+      })
+    },
     onSuccess: () => {
       setShowOpeningCash(false)
       void queryClient.invalidateQueries()
@@ -124,6 +143,9 @@ export function LedgerPage({ business }: LedgerPageProps) {
   const paymentMutation = useMutation({
     mutationFn: () => {
       if (!payingTx) throw new Error('No transaction selected')
+      if (paymentDate < todayIso) {
+        throw new Error('Payment date must be today or an upcoming date.')
+      }
       return api.recordPayment(payingTx.id, {
         amount: paymentAmount,
         date: paymentDate,
@@ -162,6 +184,14 @@ export function LedgerPage({ business }: LedgerPageProps) {
 
       {/* Create Transaction Form */}
       <section className="cp-ledger-entry-panel glass-panel rounded-3xl p-6">
+        {txType !== 'expense' && (missingProducts || missingSuppliers) && (
+          <div className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800">
+            {missingProducts
+              ? 'No products found in Inventory yet. Add products in the Inventory tab first so they appear here.'
+              : 'No suppliers found in Parties yet. Add a supplier in the Parties tab to link purchases.'}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-slate-900">Record entry</h2>
           <div className="flex rounded-xl bg-slate-900/[0.05] p-1">
@@ -320,8 +350,15 @@ export function LedgerPage({ business }: LedgerPageProps) {
             <input
               type="date"
               required
+              min={todayIso}
               value={txDate}
-              onChange={(e) => setTxDate(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value
+                setTxDate(next)
+                if (dueDate && next && dueDate < next) {
+                  setDueDate(next)
+                }
+              }}
               className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
             />
           </label>
@@ -330,6 +367,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
             <span className="font-medium text-slate-700">Due date (optional for credit)</span>
             <input
               type="date"
+              min={txDate >= todayIso ? txDate : todayIso}
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
@@ -508,6 +546,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
                 <input
                   type="date"
                   required
+                  min={todayIso}
                   value={openingCashDate}
                   onChange={(e) => setOpeningCashDate(e.target.value)}
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
@@ -574,6 +613,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
                 <input
                   type="date"
                   required
+                  min={todayIso}
                   value={paymentDate}
                   onChange={(e) => setPaymentDate(e.target.value)}
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"

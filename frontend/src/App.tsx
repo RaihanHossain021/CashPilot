@@ -126,7 +126,16 @@ function App() {
       {activeTab === 'ledger' && <LedgerPage business={business} />}
       {activeTab === 'parties' && <PartiesPage />}
       {activeTab === 'inventory' && <InventoryPage />}
-      {activeTab === 'advisor' && <AdvisorPage business={business} />}
+      {activeTab === 'advisor' && (
+        <AdvisorPage
+          business={business}
+          onOpenScenario={(sc) => {
+            setScenarioPrefill(sc)
+            setScenarioLaunchKey((k) => k + 1)
+            navigateToTab('scenarios')
+          }}
+        />
+      )}
       {activeTab === 'scenarios' && (
         <ScenarioLabPage
           key={scenarioLaunchKey}

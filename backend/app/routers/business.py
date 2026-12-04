@@ -1,11 +1,21 @@
+import datetime as dt
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_business, get_current_user
 from app.db import get_db
-from app.models import Business, User
-from app.schemas import BusinessCreate, BusinessOut, BusinessUpdate
+from app.models import Business, Customer, Product, Supplier, User
+from app.schemas import (
+    BusinessCreate,
+    BusinessOut,
+    BusinessUpdate,
+    OpeningStockCreate,
+    StarterCatalogResponse,
+)
+from app.services import ledger
 
 router = APIRouter(prefix="/business", tags=["business"])
 
@@ -71,3 +81,113 @@ def update_business(
     db.commit()
     db.refresh(business)
     return business
+
+
+_STARTER_CUSTOMERS = [
+    ("Rahim General Store", "01711-100101"),
+    ("Nadia Catering", "01711-100102"),
+    ("Karim Traders", "01711-100103"),
+    ("GreenMart Corner", "01711-100104"),
+    ("Bhuiyan Hotel", "01711-100105"),
+    ("Shapla Minimart", "01711-100106"),
+]
+
+_STARTER_SUPPLIERS = [
+    ("Padma Wholesale", "01811-200201"),
+    ("Metro Distribution", "01811-200202"),
+    ("Delta Agro Supply", "01811-200203"),
+    ("City Beverage Co.", "01811-200204"),
+    ("Bengal Grain Mills", "01811-200205"),
+    ("Prime Packaging Ltd.", "01811-200206"),
+]
+
+_STARTER_GOODS = [
+    ("Basmati Rice 5kg", "RICE-5KG", "bag", "600", "450", "20", "100"),
+    ("Soybean Oil 2L", "OIL-2L", "bottle", "400", "300", "25", "120"),
+    ("Refined Sugar 1kg", "SUGAR-1KG", "pack", "150", "110", "40", "150"),
+    ("Lentils (Masoor Dal) 1kg", "DAL-1KG", "pack", "140", "105", "30", "100"),
+    ("Wheat Flour (Atta) 2kg", "ATTA-2KG", "pack", "130", "95", "30", "100"),
+    ("Premium Tea Leaf 500g", "TEA-500G", "box", "320", "240", "15", "80"),
+]
+
+_STARTER_SERVICES = [
+    ("Standard Consultation", "SRV-CONSULT", "session", "2500", "500", "0", "0"),
+    ("Monthly Retainer", "SRV-RETAIN", "month", "15000", "3000", "0", "0"),
+    ("Express Setup", "SRV-SETUP", "job", "5000", "1200", "0", "0"),
+    ("Audit & Review", "SRV-AUDIT", "report", "4000", "800", "0", "0"),
+    ("Support Package", "SRV-SUPPORT", "pack", "3000", "600", "0", "0"),
+    ("Custom Integration", "SRV-CUSTOM", "hour", "1800", "400", "0", "0"),
+]
+
+
+@router.post("/starter-catalog", response_model=StarterCatalogResponse)
+def seed_starter_catalog(
+    business: Business = Depends(get_current_business),
+    db: Session = Depends(get_db),
+) -> StarterCatalogResponse:
+    """Idempotently populate starter customers, suppliers, and products for a business."""
+    existing_customers = {
+        row[0].lower()
+        for row in db.query(Customer.name).filter(Customer.business_id == business.id).all()
+    }
+    existing_suppliers = {
+        row[0].lower()
+        for row in db.query(Supplier.name).filter(Supplier.business_id == business.id).all()
+    }
+    existing_skus = {
+        row[0].upper()
+        for row in db.query(Product.sku).filter(Product.business_id == business.id).all()
+    }
+
+    customers_added = 0
+    for name, phone in _STARTER_CUSTOMERS:
+        if name.lower() not in existing_customers:
+            db.add(Customer(business_id=business.id, name=name, phone=phone))
+            customers_added += 1
+
+    suppliers_added = 0
+    for name, phone in _STARTER_SUPPLIERS:
+        if name.lower() not in existing_suppliers:
+            db.add(Supplier(business_id=business.id, name=name, phone=phone))
+            suppliers_added += 1
+
+    is_service = business.vertical == "service"
+    catalog = _STARTER_SERVICES if is_service else _STARTER_GOODS
+    today = dt.date.today()
+    products_added = 0
+
+    for name, sku, unit, sale_price, avg_cost, reorder_lvl, opening_qty in catalog:
+        if sku.upper() in existing_skus:
+            continue
+        product = Product(
+            business_id=business.id,
+            name=name,
+            sku=sku,
+            kind="service" if is_service else "goods",
+            unit=unit,
+            track_inventory=not is_service,
+            reorder_level=Decimal(reorder_lvl),
+            sale_price=Decimal(sale_price),
+            avg_cost=Decimal(avg_cost),
+        )
+        db.add(product)
+        db.flush()
+        if not is_service and Decimal(opening_qty) > Decimal("0"):
+            ledger.set_opening_stock(
+                db,
+                business.id,
+                OpeningStockCreate(
+                    product_id=product.id,
+                    qty=Decimal(opening_qty),
+                    unit_cost=Decimal(avg_cost),
+                    date=today,
+                ),
+            )
+        products_added += 1
+
+    db.commit()
+    return StarterCatalogResponse(
+        customers_added=customers_added,
+        suppliers_added=suppliers_added,
+        products_added=products_added,
+    )
