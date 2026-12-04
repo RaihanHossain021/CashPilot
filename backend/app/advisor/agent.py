@@ -87,7 +87,7 @@ class _RateLimiter:
         if len(bucket) >= max_per_minute:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Rate limit exceeded ({max_per_minute} advisor questions per minute)",
+                detail=f"Rate limit exceeded ({max_per_minute} requests per minute)",
             )
         bucket.append(now)
 
@@ -96,6 +96,7 @@ class _RateLimiter:
 
 
 rate_limiter = _RateLimiter()
+voice_rate_limiter = _RateLimiter()
 
 
 SYSTEM_PROMPT = """You are CashPilot's finance-first advisor for small merchants.

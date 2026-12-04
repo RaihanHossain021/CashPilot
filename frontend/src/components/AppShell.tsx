@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { RevealOnScroll } from './RevealOnScroll'
 import { CursorSpotlight } from './CursorSpotlight'
 import { GlobalSearch } from './GlobalSearch'
+import { VoiceAssistant } from './VoiceAssistant'
 import type { BusinessOut } from '../types'
 import { bn, useAppLanguage } from './LanguageContext'
 
@@ -82,10 +83,15 @@ export function AppShell({
       }
 
   return (
-    <div
-      style={{ backgroundColor: shellColors.bg, color: shellColors.ink }}
-      className="cp-app-shell min-h-screen flex flex-col transition-colors duration-200"
+    <VoiceAssistant
+      business={business}
+      showFloatingLauncher={!['dashboard', 'scenarios', 'advisor'].includes(activeTab)}
+      isAssistantHidden={activeTab === 'dashboard' || activeTab === 'scenarios'}
     >
+      <div
+        style={{ backgroundColor: shellColors.bg, color: shellColors.ink }}
+        className="cp-app-shell min-h-screen flex flex-col transition-colors duration-200"
+      >
       <CursorSpotlight />
       <header className="cp-app-header sticky top-0 z-30 px-4 sm:px-6 pt-2.5">
         <div
@@ -219,6 +225,7 @@ export function AppShell({
           <RevealOnScroll key={activeTab}>{children}</RevealOnScroll>
         </main>
       </div>
-    </div>
+      </div>
+    </VoiceAssistant>
   )
 }

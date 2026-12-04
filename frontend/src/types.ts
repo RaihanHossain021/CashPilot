@@ -94,6 +94,19 @@ export interface ProductCreatePayload {
   avg_cost: string;
 }
 
+export interface ProductWithInitialStockPayload {
+  product: ProductCreatePayload;
+  qty: string;
+  unit_cost: string;
+  date: string;
+  due_date?: string;
+  discount?: string;
+  record_as_purchase: boolean;
+  supplier_id?: string;
+  paid_amount?: string;
+  idempotency_key?: string;
+}
+
 export interface TransactionItemOut {
   id: string;
   product_id: string | null;
@@ -140,6 +153,43 @@ export interface TransactionCreatePayload {
     qty: string;
     unit_price?: string | null;
   }>;
+}
+
+export interface VoiceCommandItem {
+  product_name?: string | null;
+  qty?: string | null;
+  unit_price?: string | null;
+  unit_cost?: string | null;
+}
+
+export interface VoiceCommandDraft {
+  action: 'create' | 'delete' | 'unknown';
+  entity: 'product' | 'customer' | 'supplier' | 'transaction' | 'stock' | 'unknown';
+  name?: string | null;
+  target_name?: string | null;
+  party_name?: string | null;
+  phone?: string | null;
+  sku?: string | null;
+  product_kind?: 'goods' | 'service' | null;
+  unit?: string | null;
+  track_inventory?: boolean | null;
+  reorder_level?: string | null;
+  sale_price?: string | null;
+  avg_cost?: string | null;
+  transaction_type: 'sale' | 'purchase' | 'expense' | 'sale_return' | 'purchase_return' | 'unknown';
+  date?: string | null;
+  due_date?: string | null;
+  discount?: string | null;
+  paid_amount?: string | null;
+  expense_amount?: string | null;
+  target_date?: string | null;
+  target_amount?: string | null;
+  items: VoiceCommandItem[];
+}
+
+export interface VoiceCommandParseResponse {
+  draft: VoiceCommandDraft;
+  missing_fields: string[];
 }
 
 export interface ForecastDayOut {

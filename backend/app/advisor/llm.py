@@ -55,7 +55,15 @@ class AdvisorLLM(Protocol):
 
 
 def has_configured_gemini_key() -> bool:
-    key = settings.gemini_api_key.strip()
+    return _is_configured_gemini_key(settings.gemini_api_key)
+
+
+def has_configured_voice_gemini_key() -> bool:
+    return _is_configured_gemini_key(settings.gemini_voice_api_key)
+
+
+def _is_configured_gemini_key(value: str) -> bool:
+    key = value.strip()
     return bool(key) and key.lower() not in {"your-key", "change-me", "none"}
 
 

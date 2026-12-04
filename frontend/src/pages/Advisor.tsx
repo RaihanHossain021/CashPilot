@@ -11,6 +11,7 @@ import {
   YAxis,
 } from 'recharts'
 import { api } from '../api'
+import { VoiceAssistantLauncher } from '../components/VoiceAssistant'
 import type {
   AdvisorAskResponse,
   BusinessOut,
@@ -24,18 +25,16 @@ interface AdvisorPageProps {
 }
 
 interface ThemePrompt {
-  theme: string
   prompt: string
-  icon: 'cash' | 'afford' | 'stock' | 'readiness' | 'inventory' | 'loan'
 }
 
 const THEME_PROMPTS: ThemePrompt[] = [
-  { theme: 'Cash', prompt: 'Why could I run short next week?', icon: 'cash' },
-  { theme: 'Affordability', prompt: 'Can I afford a 15,000 purchase?', icon: 'afford' },
-  { theme: 'Stock', prompt: "What's tied up in slow stock and dues?", icon: 'stock' },
-  { theme: 'Readiness', prompt: 'What hurts my readiness score?', icon: 'readiness' },
-  { theme: 'Inventory', prompt: 'What is my groceries quantity in stock?', icon: 'inventory' },
-  { theme: 'Borrowing', prompt: 'Should I take a loan?', icon: 'loan' },
+  { prompt: 'Why could I run short next week?' },
+  { prompt: 'Can I afford a 15,000 purchase?' },
+  { prompt: "What's tied up in slow stock and dues?" },
+  { prompt: 'What hurts my readiness score?' },
+  { prompt: 'What is my groceries quantity in stock?' },
+  { prompt: 'Should I take a loan?' },
 ]
 
 const SUPPORTED_TOPICS = [
@@ -102,53 +101,6 @@ function formatSmartQty(raw: string | number): string {
     return Math.round(num).toLocaleString('en-US')
   }
   return num.toLocaleString('en-US', { maximumFractionDigits: 2 })
-}
-
-function PromptIcon({ kind }: { kind: ThemePrompt['icon'] }) {
-  const common = 'h-4 w-4 text-[var(--accent)] shrink-0'
-  switch (kind) {
-    case 'cash':
-      return (
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className={common}>
-          <path d="M3 14l4-4 3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M13 6h4v4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )
-    case 'afford':
-      return (
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className={common}>
-          <rect x="3" y="5" width="14" height="10" rx="2" />
-          <path d="M3 9h14" />
-        </svg>
-      )
-    case 'stock':
-      return (
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className={common}>
-          <path d="M4 7l6-3 6 3v6l-6 3-6-3V7z" strokeLinejoin="round" />
-          <path d="M10 10v6M4 7l6 3 6-3" strokeLinejoin="round" />
-        </svg>
-      )
-    case 'readiness':
-      return (
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className={common}>
-          <path d="M10 3l6 2.5v4.5c0 3.7-2.6 6.7-6 7.5-3.4-.8-6-3.8-6-7.5V5.5L10 3z" />
-          <path d="M7.5 10l1.8 1.8L13 8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )
-    case 'inventory':
-      return (
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className={common}>
-          <path d="M4 6h12M4 10h12M4 14h8" strokeLinecap="round" />
-        </svg>
-      )
-    case 'loan':
-      return (
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className={common}>
-          <circle cx="10" cy="10" r="7" />
-          <path d="M10 6.5v7M7.8 8.5c0-1 .9-1.5 2.2-1.5s2.2.5 2.2 1.5-1 1.4-2.2 1.5-2.2.5-2.2 1.5.9 1.5 2.2 1.5 2.2-.5 2.2-1.5" strokeLinecap="round" />
-        </svg>
-      )
-  }
 }
 
 export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
@@ -469,61 +421,8 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
           </span>
         </header>
 
-      {/* Conversation Thread / Empty State */}
+      {/* Conversation Thread */}
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
-        {!hasThread && (
-          <div className="space-y-5 py-4">
-            <div className="space-y-1">
-              <h2 className="text-[20px] font-semibold tracking-tight text-[var(--ink)]">
-                {bn(language, 'Ask about your business finances')}
-              </h2>
-              <p className="text-sm text-[var(--ink-muted)]">
-                {bn(language, 'Every figure is calculated from your live ledger, inventory, and forecast—never guessed.')}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {THEME_PROMPTS.map((item) => (
-                <button
-                  key={item.prompt}
-                  type="button"
-                  disabled={askMutation.isPending}
-                  onClick={() => submitQuestion(item.prompt)}
-                  className="cp-btn flex flex-col items-start gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-secondary)] p-3.5 text-left transition-colors hover:border-[var(--accent)]"
-                >
-                  <div className="flex items-center gap-2">
-                    <PromptIcon kind={item.icon} />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                      {bn(language, item.theme)}
-                    </span>
-                  </div>
-                  <p className="text-sm font-medium text-[var(--ink)]">{bn(language, item.prompt)}</p>
-                </button>
-              ))}
-            </div>
-
-            {historyQuery.data && historyQuery.data.length > 0 && (
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-secondary)] p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                  {bn(language, 'Recent questions')}
-                </p>
-                <div className="mt-2.5 divide-y divide-[var(--border-hairline)]">
-                  {historyQuery.data.slice(0, 4).map((log) => (
-                    <button
-                      key={log.id}
-                      type="button"
-                      onClick={() => submitQuestion(log.question)}
-                      className="block w-full py-2 text-left text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]"
-                    >
-                      {log.question}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Chronological Exchanges */}
         {exchanges.map((item) => {
           const r = item.response
@@ -937,6 +836,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
               {question.length}/500
             </span>
           )}
+          <VoiceAssistantLauncher className="cp-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-glass)] bg-[var(--surface-secondary)] text-[var(--ink-muted)] hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]" />
           <button
             type="submit"
             disabled={askMutation.isPending || !question.trim() || overLimit}

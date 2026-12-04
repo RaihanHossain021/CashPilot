@@ -643,28 +643,6 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   animation-delay: var(--cp-reveal-delay, 0ms);
 }
 
-@keyframes cpDashboardSectionReveal {
-  from { opacity: 0; transform: translateY(24px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes cpDashboardActionCardReveal {
-  from { opacity: 0; transform: translateY(18px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-/* Dashboard section reveals are opt-in; the resting state is always visible. */
-.cp-dashboard .cp-dashboard-revealed {
-  opacity: 1;
-  transform: none;
-  animation: cpDashboardSectionReveal 820ms var(--m-ease-enter) both;
-}
-.cp-dashboard .cp-dashboard-action-card-revealed {
-  opacity: 1;
-  transform: none;
-  animation: cpDashboardActionCardReveal 700ms var(--m-ease-enter) both;
-  animation-delay: var(--cp-dashboard-card-delay, 0ms);
-}
-
 @media (max-width: 1100px) {
   .cp-sidebar { width: 4.25rem; flex-basis: 4.25rem; }
   .cp-sidebar .cp-nav-label,
@@ -769,12 +747,6 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   .cp-reveal.cp-revealed,
   .cp-dashboard .cp-reveal,
   .cp-dashboard .cp-reveal.cp-revealed {
-    opacity: 1 !important;
-    transform: none !important;
-    animation: none !important;
-  }
-  .cp-dashboard .cp-dashboard-revealed,
-  .cp-dashboard .cp-dashboard-action-card-revealed {
     opacity: 1 !important;
     transform: none !important;
     animation: none !important;
@@ -1253,74 +1225,8 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   border-color: rgba(0, 159, 120, 0.4);
   box-shadow: 0 22px 48px rgba(24, 70, 58, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
-.cp-dashboard .cp-alert-carousel {
-  max-width: 54rem;
-  border: 1px solid rgba(190, 242, 218, 0.16);
-  border-radius: 1rem;
-  background: rgba(4, 18, 16, 0.24);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
-  backdrop-filter: blur(12px);
-}
-.cp-dashboard .cp-alert-carousel:focus-visible,
-.cp-dashboard .cp-alert-carousel button:focus-visible {
-  outline: 2px solid rgba(145, 240, 203, 0.9);
-  outline-offset: 3px;
-}
-.cp-alert-carousel-content { min-height: 6rem; padding: 0.85rem 1rem 0.55rem; }
-.cp-alert-slide { animation: cpAlertSlideIn 420ms var(--m-ease-enter) both; }
-@keyframes cpAlertSlideIn {
-  from { opacity: 0; transform: translateX(12px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-.cp-alert-slide-kicker {
-  color: rgba(164, 225, 199, 0.8);
-  font-size: 0.625rem;
-  font-weight: 700;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-}
-.cp-alert-slide-title { margin-top: 0.2rem; color: #F0FAF5; font-size: 0.875rem; font-weight: 650; }
-.cp-alert-slide-copy { margin-top: 0.15rem; color: rgba(224, 240, 233, 0.75); font-size: 0.75rem; line-height: 1.5; }
-.cp-alert-carousel-controls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.55rem;
-  padding: 0 0.75rem 0.65rem;
-}
-.cp-alert-carousel-controls > button {
-  display: inline-flex;
-  width: 1.7rem;
-  height: 1.7rem;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(190, 242, 218, 0.2);
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.055);
-  color: #E7F4EF;
-  font-size: 1.15rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color 180ms ease, border-color 180ms ease;
-}
-.cp-alert-carousel-controls > button:hover { border-color: rgba(145, 240, 203, 0.5); background: rgba(0, 214, 154, 0.12); }
-.cp-alert-pagination { display: flex; align-items: center; gap: 0.35rem; }
-.cp-alert-pagination button {
-  width: 0.42rem;
-  height: 0.42rem;
-  padding: 0;
-  border: 0;
-  border-radius: 9999px;
-  background: rgba(231, 244, 239, 0.38);
-  cursor: pointer;
-  transition: width 180ms ease, background-color 180ms ease;
-}
-.cp-alert-pagination button.is-active { width: 1rem; background: #66D9AA; }
 @media (prefers-reduced-motion: reduce) {
-  .cp-dashboard .cp-command-banner,
-  .cp-alert-slide,
-  .cp-alert-carousel-controls > button,
-  .cp-alert-pagination button { animation: none !important; transition: none !important; opacity: 1; transform: none; }
+  .cp-dashboard .cp-command-banner { animation: none !important; }
 }
 
 /* Warning treatment stays confined to the small status badge, never the banner surface. */
@@ -2189,4 +2095,65 @@ html[lang="bn"] input,
 html[lang="bn"] select,
 html[lang="bn"] textarea {
   font-family: "Noto Sans Bengali", "Nirmala UI", "Noto Sans", sans-serif !important;
+}
+
+.cp-dashboard > section.cp-dashboard-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr) !important;
+  align-items: stretch;
+  gap: 1rem;
+}
+.cp-dashboard .cp-forecast-panel h2,
+.cp-dashboard .cp-upcoming-panel h2,
+.cp-dashboard .cp-readiness-panel h2 { font-size: 0.95rem; }
+.cp-dashboard .cp-forecast-panel,
+.cp-dashboard .cp-upcoming-panel {
+  min-width: 0;
+  min-height: 16.5rem;
+  border-radius: 0.8rem !important;
+  padding: 1.1rem !important;
+}
+.cp-dashboard .cp-readiness-panel {
+  border-radius: 0.8rem !important;
+  padding: 1rem 1.1rem !important;
+}
+.cp-dashboard .cp-readiness-row { border-top: 1px solid var(--cp-dashboard-line); }
+.cp-dashboard .cp-readiness-summary {
+  display: flex;
+  min-height: 2.4rem;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  list-style: none;
+}
+.cp-dashboard .cp-readiness-summary::-webkit-details-marker { display: none; }
+.cp-dashboard .cp-readiness-summary:focus-visible {
+  outline: 2px solid var(--accent-secondary);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+.cp-dashboard .cp-readiness-chevron {
+  flex: 0 0 auto;
+  transition: transform 160ms ease;
+}
+.cp-dashboard .cp-readiness-row[open] .cp-readiness-chevron { transform: rotate(90deg); }
+.cp-dashboard .cp-readiness-status { flex: 0 0 auto; font-size: 0.75rem; }
+.cp-dashboard .cp-readiness-status.green { color: #63DDB0; }
+.cp-dashboard .cp-readiness-status.amber { color: #E8B44F; }
+.cp-dashboard .cp-readiness-status.red { color: #F08B8B; }
+.cp-dashboard .cp-readiness-detail { padding: 0.1rem 0 1rem 1.3rem; }
+:root.cp-light-theme .cp-dashboard .cp-readiness-status.green { color: #087B5C; }
+:root.cp-light-theme .cp-dashboard .cp-readiness-status.amber { color: #9B640B; }
+:root.cp-light-theme .cp-dashboard .cp-readiness-status.red { color: #B83D54; }
+:root.cp-light-theme .cp-dashboard .cp-command-banner { background: var(--accent) !important; }
+
+.cp-dashboard .cp-cash-status-incomplete {
+  border-color: rgba(245, 205, 131, 0.5);
+  background: rgba(143, 91, 24, 0.35);
+  color: #FFF4D8;
+}
+.cp-dashboard .cp-cash-status-incomplete .cp-cash-status-icon { background: rgba(255, 244, 216, 0.14); }
+
+@media (max-width: 760px) {
+  .cp-dashboard > section.cp-dashboard-overview { grid-template-columns: minmax(0, 1fr) !important; }
 }

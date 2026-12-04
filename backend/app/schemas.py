@@ -182,6 +182,27 @@ class ProductCreate(BaseModel):
         return value
 
 
+class ProductWithInitialStockCreate(BaseModel):
+    product: ProductCreate
+    qty: Decimal = Field(gt=Decimal("0"))
+    unit_cost: Decimal = Field(ge=Decimal("0"))
+    date: dt.date | None = None
+    due_date: dt.date | None = None
+    record_as_purchase: bool = False
+    discount: Decimal = Field(default=Decimal("0"), ge=Decimal("0"))
+    supplier_id: uuid.UUID | None = None
+    paid_amount: Decimal | None = Field(default=None, ge=Decimal("0"))
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def validate_purchase_fields(self) -> "ProductWithInitialStockCreate":
+        if self.supplier_id is not None and not self.record_as_purchase:
+            raise ValueError("supplier_id requires record_as_purchase")
+        if self.record_as_purchase and self.paid_amount is None:
+            raise ValueError("paid_amount is required when the initial stock is recorded as a purchase")
+        return self
+
+
 class ProductUpdate(ProductCreate):
     pass
 
@@ -259,6 +280,80 @@ class TransactionOut(BaseModel):
     returns_total: Decimal
     balance_due: Decimal
     items: list[TransactionItemOut]
+
+
+class VoiceCommandItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_name: str | None = None
+    qty: Decimal | None = Field(default=None, gt=Decimal("0"))
+    unit_price: Decimal | None = Field(default=None, ge=Decimal("0"))
+    unit_cost: Decimal | None = Field(default=None, ge=Decimal("0"))
+
+    @field_validator("product_name", mode="before")
+    @classmethod
+    def normalize_voice_product_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+class VoiceCommandDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["create", "delete", "unknown"] = "unknown"
+    entity: Literal["product", "customer", "supplier", "transaction", "stock", "unknown"] = "unknown"
+    name: str | None = None
+    target_name: str | None = None
+    party_name: str | None = None
+    phone: str | None = None
+    sku: str | None = None
+    product_kind: Literal["goods", "service"] | None = None
+    unit: str | None = None
+    track_inventory: bool | None = None
+    reorder_level: Decimal | None = Field(default=None, ge=Decimal("0"))
+    sale_price: Decimal | None = Field(default=None, ge=Decimal("0"))
+    avg_cost: Decimal | None = Field(default=None, ge=Decimal("0"))
+    transaction_type: Literal[
+        "sale", "purchase", "expense", "sale_return", "purchase_return", "unknown"
+    ] = "unknown"
+    date: dt.date | None = None
+    due_date: dt.date | None = None
+    discount: Decimal | None = Field(default=None, ge=Decimal("0"))
+    paid_amount: Decimal | None = Field(default=None, ge=Decimal("0"))
+    expense_amount: Decimal | None = Field(default=None, ge=Decimal("0"))
+    target_date: dt.date | None = None
+    target_amount: Decimal | None = Field(default=None, ge=Decimal("0"))
+    items: list[VoiceCommandItem] = Field(default_factory=list)
+
+    @field_validator("name", "target_name", "party_name", "phone", "sku", "unit", mode="before")
+    @classmethod
+    def normalize_voice_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+class VoiceCommandParseRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=500)
+    language: Literal["en", "bn"] = "en"
+    today: dt.date = Field(default_factory=dt.date.today)
+    draft: VoiceCommandDraft | None = None
+
+    @field_validator("message")
+    @classmethod
+    def normalize_voice_message(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Command must not be blank")
+        return cleaned
+
+
+class VoiceCommandParseResponse(BaseModel):
+    draft: VoiceCommandDraft
+    missing_fields: list[str]
 
 
 class PaymentCreate(BaseModel):
