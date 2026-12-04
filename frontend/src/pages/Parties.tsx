@@ -102,7 +102,13 @@ export function PartiesPage() {
     <div className="cp-parties-page space-y-6 cp-enter">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Parties</h1>
+          <div className="cp-eyebrow-text flex items-center gap-2 text-xs font-medium">
+            <span className="cp-eyebrow-line" />
+            <span className="uppercase tracking-[0.18em]">Parties</span>
+          </div>
+          <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            Parties
+          </h1>
           <p className="text-sm text-slate-500">
             Customers who owe you and suppliers you owe, with backend-verified overdue balances.
           </p>

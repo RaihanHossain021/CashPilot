@@ -104,7 +104,7 @@ function formatSmartQty(raw: string | number): string {
 }
 
 function PromptIcon({ kind }: { kind: ThemePrompt['icon'] }) {
-  const common = 'h-4 w-4 text-[#00D69A] shrink-0'
+  const common = 'h-4 w-4 text-[var(--accent)] shrink-0'
   switch (kind) {
     case 'cash':
       return (
@@ -297,7 +297,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
           <button
             type="button"
             onClick={handleNewChat}
-            className="cp-btn flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#00D69A] px-3 py-2 text-xs font-semibold text-[#090F12] hover:bg-[#43E5B2]"
+            className="cp-btn cp-advisor-primary flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
           >
             <span>+</span>
             <span>New chat</span>
@@ -340,8 +340,8 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                       key={s.id}
                       className={`group flex items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 text-xs transition-colors ${
                         isActive
-                          ? 'bg-[#00D69A]/12 text-[var(--ink)] border border-[#00D69A]/30'
-                          : 'text-[var(--ink-muted)] hover:bg-white/[0.04] hover:text-[var(--ink)]'
+                          ? 'bg-[var(--surface-highlight)] text-[var(--ink)] border border-[var(--accent)]/40'
+                          : 'text-[var(--ink-muted)] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] hover:text-[var(--ink)]'
                       }`}
                     >
                       <button
@@ -454,15 +454,15 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
             >
               Chats ({sessions.length})
             </button>
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#00D69A]/12 text-[#00D69A]">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--surface-highlight)] text-[var(--accent)]">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-4 w-4">
                 <path d="M10 3v2M10 15v2M3 10h2M15 10h2M5.2 5.2l1.4 1.4M13.4 13.4l1.4 1.4M14.8 5.2l-1.4 1.4M6.6 13.4l-1.4 1.4" strokeLinecap="round" />
               </svg>
             </span>
             <h1 className="text-base font-semibold tracking-tight text-[var(--ink)]">AI Advisor</h1>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#00D69A]/25 bg-[#00D69A]/10 px-3 py-1 text-xs font-medium text-[#00D69A]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#00D69A]" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-glass)] bg-[var(--surface-highlight)] px-3 py-1 text-xs font-medium text-[var(--accent)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
             Read-only · grounded in records
           </span>
         </header>
@@ -487,7 +487,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                   type="button"
                   disabled={askMutation.isPending}
                   onClick={() => submitQuestion(item.prompt)}
-                  className="cp-btn flex flex-col items-start gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-secondary)] p-3.5 text-left transition-colors hover:border-[#00D69A]/40"
+                  className="cp-btn flex flex-col items-start gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-secondary)] p-3.5 text-left transition-colors hover:border-[var(--accent)]"
                 >
                   <div className="flex items-center gap-2">
                     <PromptIcon kind={item.icon} />
@@ -685,7 +685,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                           onClick={() =>
                             setShowAllRows((prev) => ({ ...prev, [item.id]: !expandedTable }))
                           }
-                          className="text-xs font-medium text-[#00D69A] hover:underline"
+                          className="text-xs font-medium text-[var(--accent)] hover:underline"
                         >
                           {expandedTable ? 'Show top 5' : `Show all (${r.table_rows.length})`}
                         </button>
@@ -747,7 +747,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                               type="monotone"
                               dataKey="simulated"
                               name="Simulated"
-                              stroke="#00D69A"
+                              stroke="var(--accent)"
                               strokeWidth={2.4}
                               dot={false}
                             />
@@ -767,7 +767,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                         type="button"
                         disabled={askMutation.isPending}
                         onClick={() => submitQuestion(t.prompt)}
-                        className="cp-btn rounded-full border border-[var(--border-glass)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--ink)] hover:border-[#00D69A]/50 hover:text-[#00D69A]"
+                        className="cp-btn rounded-full border border-[var(--border-glass)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
                       >
                         {t.label}
                       </button>
@@ -825,7 +825,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                           key={f.label}
                           type="button"
                           onClick={() => onOpenScenario(f.scenario!)}
-                          className="cp-btn rounded-lg border border-[#00D69A]/40 bg-[#00D69A]/10 px-3 py-1.5 text-xs font-semibold text-[#00D69A] hover:bg-[#00D69A] hover:text-[#090F12]"
+                          className="cp-btn cp-advisor-primary rounded-lg px-3 py-1.5 text-xs font-semibold"
                         >
                           {f.label}
                         </button>
@@ -835,7 +835,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                           type="button"
                           disabled={askMutation.isPending}
                           onClick={() => f.prompt && submitQuestion(f.prompt)}
-                          className="cp-btn rounded-lg border border-[var(--border-glass)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink-muted)] hover:border-[#00D69A]/40 hover:text-[var(--ink)]"
+                          className="cp-btn rounded-lg border border-[var(--border-glass)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink-muted)] hover:border-[var(--accent)] hover:text-[var(--ink)]"
                         >
                           {f.label}
                         </button>
@@ -857,7 +857,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
               </div>
             </div>
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-secondary)] p-5 space-y-3">
-              <p className="text-sm font-medium text-[#00D69A]">
+              <p className="text-sm font-medium text-[var(--accent)]">
                 {LOADING_MESSAGES[loadingIdx]}
               </p>
               <div className="h-5 w-3/4 rounded bg-white/[0.06] animate-pulse" />
@@ -883,7 +883,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                 type="button"
                 disabled={askMutation.isPending}
                 onClick={() => submitQuestion(item.prompt)}
-                className="cp-btn shrink-0 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-secondary)] px-3 py-1 text-xs text-[var(--ink-muted)] hover:border-[#00D69A]/40 hover:text-[var(--ink)] disabled:opacity-50"
+                className="cp-btn shrink-0 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-secondary)] px-3 py-1 text-xs text-[var(--ink-muted)] hover:border-[var(--accent)] hover:text-[var(--ink)] disabled:opacity-50"
               >
                 {item.prompt}
               </button>
@@ -907,7 +907,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
           className={`flex items-end gap-2 rounded-full border bg-[var(--surface-secondary)] px-4 py-2 transition-colors ${
             overLimit || askMutation.isError
               ? 'border-red-500/70'
-              : 'border-[var(--border-glass)] focus-within:border-[#00D69A] focus-within:ring-1 focus-within:ring-[#00D69A]/50'
+              : 'border-[var(--border-glass)] focus-within:border-[var(--accent)] focus-within:ring-1 focus-within:ring-[var(--accent)]/40'
           }`}
         >
           <textarea
@@ -939,7 +939,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
             type="submit"
             disabled={askMutation.isPending || !question.trim() || overLimit}
             aria-label="Send question"
-            className="cp-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#00D69A] text-[#090F12] font-semibold hover:bg-[#43E5B2] disabled:opacity-40"
+            className="cp-btn cp-advisor-primary inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-semibold disabled:opacity-40"
           >
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" className="h-4 w-4">
               <path d="M10 15V5M5.5 9.5L10 5l4.5 4.5" strokeLinecap="round" strokeLinejoin="round" />

@@ -1,24 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --bg-base: #090F12;
-  --bg-surface: #101B1B;
-  --bg-surface-strong: #172725;
-  --bg-slate-glass: #101B1B;
-  --ink: #E7F4EF;
-  --ink-muted: #9AB8AC;
-  --accent: #00D69A;
-  --accent-hover: #43E5B2;
-  --border-glass: rgba(137, 189, 171, 0.16);
-  --border-hairline: rgba(137, 189, 171, 0.13);
-  --surface-secondary: #142321;
-  --accent-secondary: #38C9D9;
-  --surface-highlight: rgba(0, 214, 154, 0.09);
-  --shadow-card: 0 18px 50px rgba(0, 0, 0, 0.24);
-  --glass-surface: rgba(17, 30, 29, 0.82);
-  --glass-surface-soft: rgba(20, 35, 33, 0.88);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-shadow: 0 18px 42px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --bg-base: #EEF3E4;
+  --bg-surface: #F7FAF0;
+  --bg-surface-strong: #E6EDD9;
+  --bg-slate-glass: #F7FAF0;
+  --ink: #162319;
+  --ink-muted: #526356;
+  --accent: #266D3E;
+  --accent-hover: #1E5731;
+  --border-glass: #D5DFC6;
+  --border-hairline: #D5DFC6;
+  --surface-secondary: #F9FBF5;
+  --accent-secondary: #3A549C;
+  --surface-highlight: rgba(38, 109, 62, 0.1);
+  --shadow-card: 0 18px 50px rgba(22, 35, 25, 0.08);
+  --glass-surface: rgba(247, 250, 240, 0.92);
+  --glass-surface-soft: rgba(249, 251, 245, 0.95);
+  --glass-border: #D5DFC6;
+  --glass-shadow: 0 12px 32px rgba(22, 35, 25, 0.08);
 
   /* Motion tokens aligned with design-taste-frontend/references/motion.md */
   --m-in: 220ms;
@@ -32,22 +32,22 @@
 
 :root.cp-dark-theme {
   color-scheme: dark;
-  --bg-base: #090F12;
-  --bg-surface: #101B1B;
-  --bg-surface-strong: #172725;
-  --bg-slate-glass: #101B1B;
-  --ink: #E7F4EF;
-  --ink-muted: #9AB8AC;
-  --accent: #00D69A;
-  --accent-hover: #43E5B2;
-  --border-glass: rgba(137, 189, 171, 0.16);
-  --border-hairline: rgba(137, 189, 171, 0.13);
-  --surface-secondary: #142321;
-  --accent-secondary: #38C9D9;
-  --glass-surface: rgba(17, 30, 29, 0.82);
-  --glass-surface-soft: rgba(20, 35, 33, 0.88);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-shadow: 0 18px 42px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --bg-base: #0E1A11;
+  --bg-surface: #152418;
+  --bg-surface-strong: #192B1D;
+  --bg-slate-glass: #152418;
+  --ink: #F2F6EE;
+  --ink-muted: #99AA9B;
+  --accent: #8BD763;
+  --accent-hover: #9CE178;
+  --border-glass: #263B2A;
+  --border-hairline: #263B2A;
+  --surface-secondary: #101D13;
+  --accent-secondary: #8EA2F6;
+  --glass-surface: rgba(21, 36, 24, 0.9);
+  --glass-surface-soft: rgba(16, 29, 19, 0.92);
+  --glass-border: #263B2A;
+  --glass-shadow: 0 18px 42px rgba(0, 0, 0, 0.32);
 }
 
 html,
@@ -88,10 +88,12 @@ body {
   box-shadow: 0 14px 34px -18px rgba(20, 44, 58, 0.48);
 }
 
-.cp-app-shell { color: var(--ink); }
-.cp-app-header > div { border-color: var(--border-glass); }
-.cp-app-shell nav a[aria-current="page"] { background-color: #142C3A; }
-.cp-app-shell nav a:not([aria-current="page"]):hover { background-color: #FFFFFF; }
+.cp-app-shell { background-color: var(--bg-base); color: var(--ink); }
+.cp-app-header > div { background-color: var(--bg-surface); border-color: var(--border-glass); }
+.cp-app-shell nav a[aria-current="page"] { background-color: var(--accent); color: #FFFFFF; }
+.cp-app-shell nav a:not([aria-current="page"]):hover { background-color: var(--bg-surface-strong); }
+:root.cp-dark-theme .cp-app-shell nav a[aria-current="page"] { background-color: #8BD763; color: #0F1B12; }
+:root.cp-dark-theme .cp-app-shell nav a[aria-current="page"] .cp-sidebar-mark { background: rgba(15, 27, 18, 0.14); color: #0F1B12; }
 .cp-app-shell main { min-width: 0; }
 .cp-header-inner {
   width: 100%;
@@ -104,8 +106,8 @@ body {
 .cp-business-meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.35rem; }
 .cp-header-actions { justify-self: end; flex-wrap: wrap; justify-content: flex-end; }
 .cp-sidebar {
-  width: 14rem;
-  flex-basis: 14rem;
+  width: 13rem;
+  flex-basis: 13rem;
   transition: width 250ms var(--m-ease-enter), flex-basis 250ms var(--m-ease-enter), background-color 220ms var(--m-ease);
 }
 .cp-sidebar.cp-sidebar-collapsed { width: 4.25rem; flex-basis: 4.25rem; }
@@ -124,24 +126,29 @@ body {
 .cp-dashboard .glass-panel-soft { background: var(--surface-secondary); }
 .cp-dashboard h2, .cp-dashboard h3 { color: var(--ink); }
 .cp-dashboard p { line-height: 1.55; }
-.cp-dashboard .text-slate-500, .cp-dashboard .text-slate-600 { color: #64748B; }
-.cp-dashboard .text-slate-900 { color: #263746; }
-.cp-dashboard .text-\[\#0d7480\] { color: #087E8B; }
-.cp-dashboard .border-slate-900\/8 { border-color: #E2E8F0; }
-.cp-dashboard .bg-teal-900\/\[0\.06\] { background: #F0F8F8; }
-.cp-dashboard .border-teal-900\/15 { border-color: #CDE5E4; }
+.cp-dashboard .text-slate-500, .cp-dashboard .text-slate-600 { color: var(--ink-muted); }
+.cp-dashboard .text-slate-900 { color: var(--ink); }
+.cp-dashboard .text-\[\#0d7480\] { color: var(--accent); }
+.cp-dashboard .border-slate-900\/8 { border-color: var(--border-hairline); }
+.cp-dashboard .bg-teal-900\/\[0\.06\] { background: var(--surface-highlight); }
+.cp-dashboard .border-teal-900\/15 { border-color: var(--border-glass); }
 .cp-dashboard .cp-card-lift { min-width: 0; }
 .cp-dashboard .cp-card-lift:hover { transform: translateY(-3px); }
 .cp-command-banner {
-  background: linear-gradient(118deg, #142C3A 0%, #173C4B 100%);
-  border-color: rgba(32, 163, 158, 0.35);
-  box-shadow: 0 16px 36px -20px rgba(20, 44, 58, 0.62);
+  background: linear-gradient(118deg, #162319 0%, #266D3E 100%);
+  border-color: #266D3E;
+  box-shadow: 0 16px 36px -20px rgba(22, 35, 25, 0.45);
 }
-.cp-dashboard > section:nth-of-type(2) > .glass-panel:nth-child(1) { border-top: 3px solid #087E8B; }
-.cp-dashboard > section:nth-of-type(2) > .glass-panel:nth-child(2) { border-top: 3px solid #DC5555; }
-.cp-dashboard > section:nth-of-type(2) > .glass-panel:nth-child(3) { border-top: 3px solid #E9A23B; }
-.cp-dashboard > section:nth-of-type(2) > .glass-panel:nth-child(4) { border-top: 3px solid #16A36A; }
-.cp-dashboard > section:nth-of-type(2) > .glass-panel:nth-child(5) { border-top: 3px solid #142C3A; }
+:root.cp-dark-theme .cp-command-banner {
+  background: linear-gradient(118deg, #101D13 0%, #1C3522 100%);
+  border-color: #263B2A;
+  box-shadow: 0 18px 42px -20px rgba(0, 0, 0, 0.55);
+}
+.cp-dashboard > section:nth-of-type(2) > .glass-panel:nth-child(1) { border-top: 3px solid var(--accent); }
+.cp-dashboard > section:nth-of-type(2) > .glass-panel:nth-child(2) { border-top: 3px solid #B85A21; }
+.cp-dashboard > section:nth-of-type(2) > .glass-panel:nth-child(3) { border-top: 3px solid #E39A4A; }
+.cp-dashboard > section:nth-of-type(2) > .glass-panel:nth-child(4) { border-top: 3px solid #3A549C; }
+.cp-dashboard > section:nth-of-type(2) > .glass-panel:nth-child(5) { border-top: 3px solid var(--ink-muted); }
 .cp-app-shell button, .cp-dashboard button { -webkit-tap-highlight-color: transparent; }
 
 :root.cp-dark-theme body {
@@ -160,26 +167,26 @@ body {
 :root.cp-dark-theme .cp-app-shell .text-slate-600,
 :root.cp-dark-theme .cp-app-shell .text-slate-500,
 :root.cp-dark-theme .cp-app-shell .text-slate-400 { color: #9AB8AC; }
-:root.cp-dark-theme .cp-dashboard .text-slate-900 { color: #E6F4EF; }
-:root.cp-dark-theme .cp-dashboard .text-slate-700 { color: #D1E5DC; }
+:root.cp-dark-theme .cp-dashboard .text-slate-900 { color: var(--ink); }
+:root.cp-dark-theme .cp-dashboard .text-slate-700 { color: var(--ink); }
 :root.cp-dark-theme .cp-dashboard .text-slate-600,
-:root.cp-dark-theme .cp-dashboard .text-slate-500 { color: #9AB8AC; }
-:root.cp-dark-theme .cp-dashboard .text-emerald-800 { color: #8AE0B5; }
-:root.cp-dark-theme .cp-dashboard .text-emerald-700 { color: #65D79C; }
+:root.cp-dark-theme .cp-dashboard .text-slate-500 { color: var(--ink-muted); }
+:root.cp-dark-theme .cp-dashboard .text-emerald-800 { color: #8BD763; }
+:root.cp-dark-theme .cp-dashboard .text-emerald-700 { color: #8BD763; }
 :root.cp-dark-theme .cp-dashboard .text-amber-800 { color: #F5CD83; }
 :root.cp-dark-theme .cp-dashboard .text-amber-700 { color: #F0BC61; }
 :root.cp-dark-theme .cp-dashboard .text-red-800 { color: #F2A2A2; }
 :root.cp-dark-theme .cp-dashboard .text-red-700 { color: #F08080; }
-:root.cp-dark-theme .cp-dashboard .text-\[\#0d7480\] { color: #5BE0B3; }
-:root.cp-dark-theme .cp-app-shell .text-\[\#0d7480\] { color: #5BE0B3; }
-:root.cp-dark-theme .cp-app-shell .bg-white { background-color: #102923; }
-:root.cp-dark-theme .cp-app-shell nav { background-color: #081916; }
-:root.cp-dark-theme .cp-app-shell nav a[aria-current="page"] { background-color: #14614E; }
-:root.cp-dark-theme .cp-app-shell nav a:not([aria-current="page"]):hover { background-color: #173B31; }
-:root.cp-dark-theme .cp-app-shell .bg-teal-900\/10 { background-color: rgba(53, 201, 154, 0.14); }
-:root.cp-dark-theme .cp-app-shell .text-\[\#087E8B\] { color: #5BE0B3; }
-:root.cp-dark-theme .cp-sidebar-mark { background: #173B31; color: #5BE0B3; }
-:root.cp-dark-theme .cp-dashboard .glass-panel-soft { background: #102923; }
+:root.cp-dark-theme .cp-dashboard .text-\[\#0d7480\] { color: #8BD763; }
+:root.cp-dark-theme .cp-app-shell .text-\[\#0d7480\] { color: #8BD763; }
+:root.cp-dark-theme .cp-app-shell .bg-white { background-color: #152418; }
+:root.cp-dark-theme .cp-app-shell nav { background-color: transparent; }
+:root.cp-dark-theme .cp-app-shell nav a[aria-current="page"] { background-color: #8BD763; color: #0F1B12; }
+:root.cp-dark-theme .cp-app-shell nav a:not([aria-current="page"]):hover { background-color: #192B1D; }
+:root.cp-dark-theme .cp-app-shell .bg-teal-900\/10 { background-color: rgba(139, 215, 99, 0.14); }
+:root.cp-dark-theme .cp-app-shell .text-\[\#087E8B\] { color: #8BD763; }
+:root.cp-dark-theme .cp-sidebar-mark { background: transparent; color: #99AA9B; }
+:root.cp-dark-theme .cp-dashboard .glass-panel-soft { background: var(--surface-secondary); }
 :root.cp-dark-theme .cp-dashboard .bg-teal-900\/\[0\.06\] { background: #10332A; }
 :root.cp-dark-theme .cp-dashboard .border-slate-900\/8 { border-color: #1E4038; }
 :root.cp-dark-theme .cp-dashboard .border-teal-900\/15 { border-color: #245C49; }
@@ -322,38 +329,34 @@ a:focus-visible {
 
 :root.cp-light-theme {
   color-scheme: light;
-  --bg-base: #EEF3F1;
-  --bg-surface: #FFFFFF;
-  --bg-surface-strong: #FFFFFF;
-  --bg-slate-glass: #142C3A;
-  --ink: #1C302C;
-  --ink-muted: #657B73;
-  --accent: #009F78;
-  --accent-hover: #008565;
-  --border-glass: #D9E5DF;
-  --border-hairline: #D9E5DF;
-  --surface-secondary: #E5EFEB;
-  --accent-secondary: #168E76;
-  --surface-highlight: #EAF4EF;
-  --shadow-card: 0 12px 28px rgba(28, 61, 49, 0.07);
-  --glass-surface: rgba(245, 250, 247, 0.86);
-  --glass-surface-soft: rgba(226, 238, 232, 0.82);
-  --glass-border: rgba(31, 100, 76, 0.13);
-  --glass-shadow: 0 14px 32px rgba(31, 72, 55, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --bg-base: #EEF3E4;
+  --bg-surface: #F7FAF0;
+  --bg-surface-strong: #E6EDD9;
+  --bg-slate-glass: #F7FAF0;
+  --ink: #162319;
+  --ink-muted: #526356;
+  --accent: #266D3E;
+  --accent-hover: #1E5731;
+  --border-glass: #D5DFC6;
+  --border-hairline: #D5DFC6;
+  --surface-secondary: #F9FBF5;
+  --accent-secondary: #3A549C;
+  --surface-highlight: rgba(38, 109, 62, 0.1);
+  --shadow-card: 0 12px 28px rgba(22, 35, 25, 0.06);
+  --glass-surface: rgba(247, 250, 240, 0.92);
+  --glass-surface-soft: rgba(249, 251, 245, 0.95);
+  --glass-border: #D5DFC6;
+  --glass-shadow: 0 12px 28px rgba(22, 35, 25, 0.06);
 }
 
 :root.cp-light-theme body {
-  background-image:
-    radial-gradient(58rem 38rem at 5% -8%, rgba(0, 159, 120, 0.095), transparent 64%),
-    radial-gradient(48rem 34rem at 96% 8%, rgba(76, 151, 115, 0.07), transparent 62%),
-    linear-gradient(180deg, #EEF3F1 0%, #EAF0ED 100%);
+  background-color: #EEF3E4;
+  background-image: none;
 }
 
 body {
-  background-image:
-    radial-gradient(ellipse 48rem 32rem at 8% -12%, rgba(0, 214, 154, 0.1), transparent 72%),
-    radial-gradient(ellipse 40rem 28rem at 100% 12%, rgba(56, 201, 217, 0.07), transparent 70%),
-    linear-gradient(180deg, #090F12 0%, #0A1213 56%, #090F12 100%);
+  background-color: var(--bg-base);
+  background-image: none;
   background-attachment: fixed;
 }
 
@@ -388,9 +391,12 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
 }
 
 .cp-brand-mark {
-  background: linear-gradient(135deg, #00D69A, #38C9D9) !important;
-  color: #061412 !important;
-  box-shadow: 0 0 28px rgba(0, 214, 154, 0.2);
+  background: #DDE9D2;
+  color: #266D3E;
+}
+:root.cp-dark-theme .cp-brand-mark {
+  background: rgba(139, 215, 99, 0.16);
+  color: #8BD763;
 }
 
 .cp-auth-page {
@@ -474,15 +480,23 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
 .cp-auth-page .bg-\[\#0d7480\],
 .cp-app-shell .bg-\[\#0d7480\],
 .cp-enter .bg-\[\#0d7480\] {
-  background: linear-gradient(110deg, #00D69A, #27CDB2);
-  color: #061412;
+  background: var(--accent);
+  background-image: none;
+  color: #FFFFFF;
+}
+:root.cp-dark-theme .cp-auth-page .bg-\[\#0d7480\],
+:root.cp-dark-theme .cp-app-shell .bg-\[\#0d7480\],
+:root.cp-dark-theme .cp-enter .bg-\[\#0d7480\] {
+  background: #8BD763;
+  background-image: none;
+  color: #0F1B12;
 }
 
 .cp-auth-page .hover\:bg-\[\#0a5c66\]:hover,
 .cp-app-shell .hover\:bg-\[\#0a5c66\]:hover,
 .cp-enter .hover\:bg-\[\#0a5c66\]:hover {
-  background: linear-gradient(110deg, #43E5B2, #38C9D9);
-  color: #061412;
+  background: var(--accent-hover);
+  background-image: none;
 }
 
 .cp-auth-page .bg-white,
@@ -505,47 +519,43 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
 .cp-app-shell select,
 .cp-app-shell textarea {
   color: var(--ink);
-  background: #0B1515;
-  border-color: rgba(137, 189, 171, 0.24);
+  background: var(--surface-secondary);
+  border-color: var(--border-glass);
 }
 
 .cp-input::placeholder,
 .cp-app-shell input::placeholder,
-.cp-app-shell textarea::placeholder { color: #78968A; }
+.cp-app-shell textarea::placeholder { color: var(--ink-muted); }
 
 .cp-input:focus,
 .cp-app-shell input:focus,
 .cp-app-shell select:focus,
 .cp-app-shell textarea:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(0, 214, 154, 0.14);
+  box-shadow: 0 0 0 3px rgba(139, 215, 99, 0.16);
 }
 
 .cp-app-shell nav a[aria-current="page"] {
   position: relative;
-  background: linear-gradient(115deg, rgba(0, 214, 154, 0.2), rgba(56, 201, 217, 0.08));
-  color: #E9FFF6;
-  box-shadow: inset 0 0 0 1px rgba(0, 214, 154, 0.18), 0 8px 24px rgba(0, 0, 0, 0.15);
+  background: #266D3E;
+  color: #FFFFFF;
+  box-shadow: none;
 }
 
 :root.cp-dark-theme .cp-app-shell nav a[aria-current="page"] {
-  background: linear-gradient(115deg, rgba(0, 214, 154, 0.2), rgba(56, 201, 217, 0.08));
+  background: #8BD763;
+  color: #0F1B12;
+  font-weight: 600;
 }
 
 .cp-app-shell nav a[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  left: -0.5rem;
-  width: 3px;
-  height: 1.25rem;
-  border-radius: 999px;
-  background: var(--accent);
-  box-shadow: 0 0 14px rgba(0, 214, 154, 0.7);
+  display: none;
 }
 
-.cp-sidebar-mark { background: rgba(56, 201, 217, 0.1); color: var(--accent-secondary); }
-.cp-sidebar [aria-current="page"] .cp-sidebar-mark { background: rgba(0, 214, 154, 0.18); color: var(--accent); }
-:root.cp-dark-theme .cp-sidebar-mark { background: rgba(56, 201, 217, 0.1); color: var(--accent-secondary); }
+.cp-sidebar-mark { background: transparent; color: var(--ink-muted); }
+.cp-sidebar [aria-current="page"] .cp-sidebar-mark { background: rgba(255, 255, 255, 0.18); color: #FFFFFF; }
+:root.cp-dark-theme .cp-sidebar-mark { background: transparent; color: #99AA9B; }
+:root.cp-dark-theme .cp-sidebar [aria-current="page"] .cp-sidebar-mark { background: rgba(15, 27, 18, 0.14); color: #0F1B12; }
 
 .cp-btn {
   border-color: var(--border-hairline);
@@ -970,40 +980,40 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   border-color: #D9E5DF;
   box-shadow: 0 12px 28px rgba(28, 61, 49, 0.07), 0 1px 2px rgba(28, 61, 49, 0.035);
 }
-:root.cp-light-theme .glass-panel-soft { background-color: #E5EFEB; border-color: #D9E5DF; }
+:root.cp-light-theme .glass-panel-soft { background-color: #F9FBF5; border-color: #D5DFC6; }
 :root.cp-light-theme .cp-sidebar {
-  background-color: #F7FAF9;
-  border-color: #D9E5DF;
-  box-shadow: 0 14px 30px rgba(28, 61, 49, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  background-color: #F7FAF0;
+  border-color: #D5DFC6;
+  box-shadow: none;
 }
-:root.cp-light-theme .cp-sidebar-heading { border-bottom: 1px solid #E5EFEB; }
-:root.cp-light-theme .cp-sidebar-mark { background-color: #E5EFEB; color: #517267; }
-:root.cp-light-theme .cp-sidebar-link { color: #486158; }
+:root.cp-light-theme .cp-sidebar-heading { border-bottom: 1px solid #E6EDD9; }
+:root.cp-light-theme .cp-sidebar-mark { background-color: transparent; color: #526356; }
+:root.cp-light-theme .cp-sidebar-link { color: #526356; }
 :root.cp-light-theme .cp-sidebar-nav a:not([aria-current='page']):hover,
-:root.cp-light-theme .cp-sidebar-footer :is(a, button):not([aria-current='page']):hover { background-color: #E5EFEB; color: #1C302C; }
+:root.cp-light-theme .cp-sidebar-footer :is(a, button):not([aria-current='page']):hover { background-color: #E6EDD9; color: #162319; }
 :root.cp-light-theme .cp-sidebar-link-active,
 :root.cp-light-theme .cp-app-shell nav a[aria-current='page'] {
   color: #FFFFFF;
-  background: linear-gradient(105deg, #008B69 0%, #009F78 100%);
-  border-color: rgba(0, 110, 82, 0.18);
-  box-shadow: 0 5px 12px rgba(0, 122, 91, 0.16);
+  background: #266D3E;
+  border-color: #266D3E;
+  box-shadow: none;
 }
-:root.cp-light-theme .cp-sidebar-link-active .cp-sidebar-mark { color: #FFFFFF; background: rgba(255, 255, 255, 0.16); }
-:root.cp-light-theme .cp-sidebar-collapse { background-color: #EAF2EE; color: #486158; }
-:root.cp-light-theme .cp-sidebar-collapse:hover { background-color: #DCEAE3; color: #1C302C; }
-:root.cp-light-theme .cp-sidebar-footer { border-color: #D9E5DF; }
-:root.cp-dark-theme .cp-sidebar-footer a[aria-current='page'] { color: #E6F4EF; background-color: #14614E; border-color: #245C49; }
-:root.cp-light-theme .cp-header-actions > button[aria-label='Open Business Profile'] { color: #36584C; }
-:root.cp-light-theme .cp-header-actions > button[aria-label='Open Business Profile']:hover { background-color: #E5EFEB; color: #007D5D; }
+:root.cp-light-theme .cp-sidebar-link-active .cp-sidebar-mark { color: #FFFFFF; background: rgba(255, 255, 255, 0.18); }
+:root.cp-light-theme .cp-sidebar-collapse { background-color: #E6EDD9; color: #526356; }
+:root.cp-light-theme .cp-sidebar-collapse:hover { background-color: #DDE9D2; color: #162319; }
+:root.cp-light-theme .cp-sidebar-footer { border-color: #D5DFC6; }
+:root.cp-dark-theme .cp-sidebar-footer a[aria-current='page'] { color: #0F1B12; background-color: #8BD763; border-color: #8BD763; }
+:root.cp-light-theme .cp-header-actions > button[aria-label='Open Business Profile'] { color: #526356; }
+:root.cp-light-theme .cp-header-actions > button[aria-label='Open Business Profile']:hover { background-color: #E6EDD9; color: #266D3E; }
 :root.cp-light-theme .cp-input,
 :root.cp-light-theme .cp-app-shell input,
 :root.cp-light-theme .cp-app-shell select,
-:root.cp-light-theme .cp-app-shell textarea { color: #1C302C; background-color: #FAFCFB; border-color: #CAD9D1; }
+:root.cp-light-theme .cp-app-shell textarea { color: #162319; background-color: #F9FBF5; border-color: #D5DFC6; }
 :root.cp-light-theme .cp-input:focus,
 :root.cp-light-theme .cp-app-shell input:focus,
 :root.cp-light-theme .cp-app-shell select:focus,
-:root.cp-light-theme .cp-app-shell textarea:focus { border-color: #009F78; box-shadow: 0 0 0 3px rgba(0, 159, 120, 0.14); }
-:root.cp-light-theme .cp-app-shell .bg-\[\#0d7480\] { background: #009F78; color: #FFFFFF; }
+:root.cp-light-theme .cp-app-shell textarea:focus { border-color: #266D3E; box-shadow: 0 0 0 3px rgba(38, 109, 62, 0.14); }
+:root.cp-light-theme .cp-app-shell .bg-\[\#0d7480\] { background: #266D3E; color: #FFFFFF; }
 :root.cp-light-theme .cp-app-shell .hover\:bg-\[\#0a5c66\]:hover { background: #008565; color: #FFFFFF; }
 :root.cp-light-theme .cp-app-shell .bg-white { background-color: #FFFFFF; }
 :root.cp-light-theme .cp-app-shell .border-slate-900\/10,
@@ -1932,14 +1942,21 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
 :root.cp-light-theme .cp-dashboard .cp-kpi-card:nth-child(5) { --cp-kpi-label-color: #6252B5; }
 :root.cp-light-theme .cp-dashboard .cp-radar-panel,
 :root.cp-light-theme .cp-dashboard .cp-gap-causes-panel {
-  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.24) 52%, rgba(0, 159, 120, 0.035));
-  box-shadow: 0 14px 32px rgba(31, 72, 55, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background-image: none;
+  background-color: var(--bg-surface);
+  box-shadow: none;
 }
 :root.cp-light-theme .cp-dashboard .cp-radar-panel .cp-horizon-active {
-  border: 1px solid rgba(0, 159, 120, 0.5);
-  background: linear-gradient(135deg, #087E76, #0D5E68);
+  border: 1px solid #266D3E;
+  background: #266D3E;
   color: #FFFFFF;
-  box-shadow: 0 5px 15px rgba(0, 128, 103, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: none;
+}
+:root.cp-dark-theme .cp-dashboard .cp-radar-panel .cp-horizon-active {
+  border: 1px solid #8BD763;
+  background: #8BD763;
+  color: #0F1B12;
+  box-shadow: none;
 }
 
 .cp-content-area-backdrop {
@@ -1951,3 +1968,75 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   -webkit-backdrop-filter: blur(10px);
 }
 .cp-content-area-backdrop-signout { background: rgba(2, 6, 23, 0.4); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+
+/* Unified Landing / Inventory theme across Transactions, Parties, Advisor & Scenario Lab */
+:root.cp-light-theme .cp-app-shell .glass-panel,
+.cp-app-shell .glass-panel {
+  background: var(--bg-surface) !important;
+  background-image: none !important;
+  border-color: var(--border-glass) !important;
+  color: var(--ink);
+  box-shadow: none !important;
+}
+:root.cp-light-theme .cp-app-shell .glass-panel-soft,
+.cp-app-shell .glass-panel-soft {
+  background: var(--surface-secondary) !important;
+  background-image: none !important;
+  border-color: var(--border-hairline) !important;
+  color: var(--ink);
+  box-shadow: none !important;
+}
+:root.cp-light-theme .cp-ledger-history-panel tbody tr:nth-child(even) {
+  background-color: #F2F6E8;
+}
+:root.cp-light-theme .cp-ledger-history-panel tbody tr:hover {
+  background-color: #E6EDD9;
+}
+.cp-app-shell .text-slate-900,
+.cp-app-shell .text-slate-800 { color: var(--ink); }
+.cp-app-shell .text-slate-700,
+.cp-app-shell .text-slate-600,
+.cp-app-shell .text-slate-500 { color: var(--ink-muted); }
+.cp-app-shell .text-\[\#0d7480\] { color: var(--accent); }
+.cp-app-shell .accent-\[\#0d7480\] { accent-color: var(--accent); }
+.cp-app-shell .bg-\[\#0d7480\],
+.cp-app-shell .bg-\[\#13252f\],
+.cp-advisor-primary {
+  background-color: var(--accent) !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+:root.cp-dark-theme .cp-app-shell .bg-\[\#0d7480\],
+:root.cp-dark-theme .cp-app-shell .bg-\[\#13252f\],
+:root.cp-dark-theme .cp-advisor-primary {
+  background-color: #8BD763 !important;
+  background-image: none !important;
+  color: #0F1B12 !important;
+}
+.cp-app-shell .bg-\[\#0d7480\]\/10 {
+  background-color: var(--surface-highlight);
+}
+.cp-app-shell .bg-\[\#0d7480\]\/10:hover,
+.cp-app-shell .bg-\[\#0d7480\]:hover,
+.cp-advisor-primary:hover {
+  background-color: var(--accent-hover) !important;
+}
+.cp-eyebrow-line {
+  display: inline-block;
+  height: 1.5px;
+  width: 1rem;
+  background-color: var(--accent);
+}
+.cp-eyebrow-text {
+  color: var(--accent);
+}
+.cp-global-search-control {
+  background: var(--bg-base) !important;
+  border: 1px solid var(--border-glass) !important;
+  box-shadow: none !important;
+}
+.cp-global-search-control input {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
