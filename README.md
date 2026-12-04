@@ -221,11 +221,13 @@ The advisor has read-only, tenant-scoped, Pydantic-validated tools:
 
 ## 8. API reference
 
-All endpoints are under `/api/v1` and require a JWT, except register and login. Every query is filtered by the `business_id` resolved from the authenticated user.
+All endpoints are under `/api/v1`. Signup, email verification, Google sign-in, login, and password-reset endpoints are public; business and finance endpoints require a JWT. Every authenticated query is filtered by the `business_id` resolved from the authenticated user.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | `/auth/register`, `/auth/login` | Account access |
+| POST | `/auth/register`, `/auth/register/resend-code`, `/auth/verify-email`, `/auth/login` | Verified email signup and password login |
+| POST | `/auth/google` | Verify a Google ID token and sign in or create an account |
+| POST | `/auth/password-reset/request`, `/auth/password-reset/confirm` | Request and complete a code-based password reset |
 | GET / POST | `/business` | Get or create business |
 | GET / POST | `/customers`, `/suppliers`, `/products` | Master data |
 | GET / POST | `/transactions` | List, or create and post (server recalculates totals) |
@@ -406,12 +408,12 @@ Three minutes, using the seeded grocery shop, measured by **estimated cash gap i
 
 ## 14. Getting started
 
-**Requirements:** Python 3.11+, Node.js 20+, PostgreSQL 15+ (or a hosted instance), a Gemini API key.
+**Requirements:** Python 3.11+, Node.js 20+, PostgreSQL 15+ (or a hosted instance), a Gemini API key, Gmail SMTP app password, and Google OAuth web client ID.
 
 ```bash
 # 1. Configuration
 cp .env.example .env
-# set DATABASE_URL, JWT_SECRET, GEMINI_API_KEY
+# set database, Gemini, Google OAuth, and Gmail SMTP values
 
 # 2. Backend
 cd backend
@@ -435,7 +437,17 @@ npm run dev                      # http://localhost:5173
 DATABASE_URL=postgresql://user:password@localhost:5432/fin_intel
 JWT_SECRET=change-me
 GEMINI_API_KEY=your-key
+GEMINI_VOICE_API_KEY=your-voice-key
+GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
+VITE_GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
+GMAIL_SMTP_USER=you@example.com
+GMAIL_APP_PASSWORD=your-app-password
+GMAIL_FROM_EMAIL=you@example.com
 ```
+
+For Gmail code delivery, enable 2-Step Verification and create an App Password; use it for `GMAIL_APP_PASSWORD`, not the regular Google password. Signup sends a 6-digit code that expires after 10 minutes, with a five-attempt limit. Password reset uses the same code-based email flow.
+
+For Google sign-in, create an OAuth Client ID of type **Web application** in Google Cloud Console. Add `http://localhost:5173` as an authorized JavaScript origin and add your production origin when deployed. Set the same client ID for `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID`. The frontend sends an ID token to the backend for verification; this flow does not need a client secret. New Google accounts are accepted only when Google reports the email as verified.
 
 Tables are created automatically on startup. There are no migrations in this version.
 

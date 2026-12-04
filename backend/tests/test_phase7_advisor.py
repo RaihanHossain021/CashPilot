@@ -14,6 +14,7 @@ from app.models import AdvisorLog, User
 from app.schemas import ScenarioRequest
 from app.seed import GROCERY_DEMO_EMAIL, GROCERY_DEMO_PASSWORD, seed_grocery_demo
 from app.services.scenario import run_scenario
+from tests.auth_helpers import register_verified_user
 
 AS_OF = dt.date(2026, 11, 28)
 
@@ -266,10 +267,9 @@ def test_prompt_injection_and_out_of_scope_cases(
 ) -> None:
     monkeypatch.setattr("app.advisor.agent.has_configured_gemini_key", lambda: False)
     rate_limiter.reset()
-    token = client.post(
-        "/api/v1/auth/register",
-        json={"email": "inj@example.com", "password": "password1234", "name": "Owner"},
-    ).json()["access_token"]
+    token = register_verified_user(
+        client, "inj@example.com", "password1234", "Owner"
+    )["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     biz = client.post(
         "/api/v1/business",

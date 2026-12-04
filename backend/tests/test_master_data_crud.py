@@ -2,13 +2,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models import Transaction, TransactionItem
+from tests.auth_helpers import register_verified_user
 
 
 def _business(client: TestClient) -> dict[str, str]:
-    token = client.post(
-        "/api/v1/auth/register",
-        json={"email": "crud@example.com", "password": "password1234", "name": "CRUD Owner"},
-    ).json()["access_token"]
+    token = register_verified_user(
+        client, "crud@example.com", "password1234", "CRUD Owner"
+    )["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     client.post(
         "/api/v1/business",

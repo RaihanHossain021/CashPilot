@@ -26,6 +26,16 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     advisor_timeout_seconds: int = 25
     advisor_rate_limit_per_min: int = 10
+    google_client_id: str = ""
+    gmail_smtp_host: str = "smtp.gmail.com"
+    gmail_smtp_port: int = 587
+    gmail_smtp_user: str = ""
+    gmail_app_password: str = ""
+    gmail_from_email: str = ""
+    email_code_expiry_minutes: int = 10
+    email_code_max_attempts: int = 5
+    email_code_resend_seconds: int = 60
+    auth_email_requests_per_hour: int = 5
     cors_origins: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(

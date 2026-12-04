@@ -3,8 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ApiError, api, setStoredToken } from '../api'
 import { CursorSpotlight } from '../components/CursorSpotlight'
+import { GoogleSignInButton } from '../components/GoogleSignInButton'
 import { RevealOnScroll } from '../components/RevealOnScroll'
-import type { BusinessOut, UserOut } from '../types'
+import type { BusinessOut, TokenResponse, UserOut } from '../types'
 import {
   normalizeEmail,
   normalizeText,
@@ -20,6 +21,7 @@ interface AuthPageProps {
 }
 
 type ScenarioPreviewKey = 'collect_dues' | 'delay_payment' | 'reorder_less' | 'planned_purchase'
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ?? ''
 
 const SCENARIO_PREVIEWS: Array<{
   key: ScenarioPreviewKey
@@ -64,9 +66,16 @@ export function AuthPage({
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [fullName, setFullName] = useState('')
+  const [awaitingEmailVerification, setAwaitingEmailVerification] = useState(false)
+  const [verificationCode, setVerificationCode] = useState('')
+  const [verificationNotice, setVerificationNotice] = useState('')
+  const [googleAuthError, setGoogleAuthError] = useState('')
   const [showRecovery, setShowRecovery] = useState(false)
   const [recoveryEmail, setRecoveryEmail] = useState('')
-  const [recoverySubmitted, setRecoverySubmitted] = useState(false)
+  const [recoveryCode, setRecoveryCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [recoveryStep, setRecoveryStep] = useState<'request' | 'reset' | 'complete'>('request')
+  const [recoveryNotice, setRecoveryNotice] = useState('')
   const [activeScenario, setActiveScenario] = useState<ScenarioPreviewKey>('collect_dues')
   const [isDark, setIsDark] = useState<boolean>(
     () => window.localStorage.getItem('cashpilot-theme') === 'dark',
@@ -80,6 +89,11 @@ export function AuthPage({
   const [vertical, setVertical] = useState<'grocery' | 'service' | 'other'>('grocery')
   const [currency, setCurrency] = useState('BDT')
   const [reserve, setReserve] = useState('15000')
+
+  const completeAuthentication = (res: TokenResponse) => {
+    setStoredToken(res.access_token)
+    onAuthenticated(res.user)
+  }
 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('cp-dark-theme', isDark)
@@ -108,8 +122,53 @@ export function AuthPage({
       return api.register({ email: normalizeEmail(email), password, name: normalizeText(fullName) })
     },
     onSuccess: (res) => {
-      setStoredToken(res.access_token)
-      onAuthenticated(res.user)
+      if ('access_token' in res) {
+        completeAuthentication(res)
+      } else {
+        setAwaitingEmailVerification(true)
+        setVerificationCode('')
+        setVerificationNotice(res.message)
+      }
+    },
+  })
+
+  const verificationMutation = useMutation({
+    mutationFn: () =>
+      api.verifyEmail({
+        email: normalizeEmail(email),
+        code: verificationCode.trim(),
+      }),
+    onSuccess: completeAuthentication,
+  })
+
+  const resendVerificationMutation = useMutation({
+    mutationFn: () => api.resendVerificationCode({ email: normalizeEmail(email) }),
+    onSuccess: (res) => setVerificationNotice(res.message),
+  })
+
+  const googleAuthMutation = useMutation({
+    mutationFn: api.googleSignIn,
+    onSuccess: completeAuthentication,
+  })
+
+  const requestRecoveryMutation = useMutation({
+    mutationFn: () => api.requestPasswordReset({ email: normalizeEmail(recoveryEmail) }),
+    onSuccess: (res) => {
+      setRecoveryStep('reset')
+      setRecoveryNotice(res.message)
+    },
+  })
+
+  const confirmRecoveryMutation = useMutation({
+    mutationFn: () =>
+      api.confirmPasswordReset({
+        email: normalizeEmail(recoveryEmail),
+        code: recoveryCode.trim(),
+        new_password: newPassword,
+      }),
+    onSuccess: (res) => {
+      setRecoveryStep('complete')
+      setRecoveryNotice(res.message)
     },
   })
 
@@ -542,7 +601,9 @@ export function AuthPage({
                   type="button"
                   onClick={() => {
                     setMode('login')
+                    setAwaitingEmailVerification(false)
                     authMutation.reset()
+                    verificationMutation.reset()
                   }}
                   style={
                     mode === 'login'
@@ -557,7 +618,9 @@ export function AuthPage({
                   type="button"
                   onClick={() => {
                     setMode('register')
+                    setAwaitingEmailVerification(false)
                     authMutation.reset()
+                    verificationMutation.reset()
                   }}
                   style={
                     mode === 'register'
@@ -572,13 +635,21 @@ export function AuthPage({
 
               <form
                 className="mt-5 space-y-4"
-                onInput={() => authMutation.reset()}
+                onInput={() => {
+                  authMutation.reset()
+                  verificationMutation.reset()
+                  resendVerificationMutation.reset()
+                }}
                 onSubmit={(e) => {
                   e.preventDefault()
-                  authMutation.mutate()
+                  if (awaitingEmailVerification) {
+                    verificationMutation.mutate()
+                  } else {
+                    authMutation.mutate()
+                  }
                 }}
               >
-                {mode === 'register' && (
+                {!awaitingEmailVerification && mode === 'register' && (
                   <label className="block text-xs font-medium">
                     <span>Your name</span>
                     <input
@@ -603,6 +674,7 @@ export function AuthPage({
                     ref={emailInputRef}
                     type="email"
                     required
+                    readOnly={awaitingEmailVerification}
                     autoComplete="email"
                     placeholder="you@company.com"
                     value={email}
@@ -616,7 +688,62 @@ export function AuthPage({
                   />
                 </label>
 
-                <label className="block text-xs font-medium">
+                {awaitingEmailVerification && (
+                  <>
+                    <p className="text-xs leading-relaxed text-slate-500">
+                      A 6-digit code was sent to {normalizeEmail(email)}. It expires in 10 minutes.
+                    </p>
+                    <label className="block text-xs font-medium">
+                      <span>Verification code</span>
+                      <input
+                        type="text"
+                        required
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        maxLength={6}
+                        value={verificationCode}
+                        onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
+                        style={{
+                          backgroundColor: t.inputBg,
+                          borderColor: t.border,
+                          color: t.ink,
+                        }}
+                        className="mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm tracking-[0.3em] focus:outline-none"
+                      />
+                    </label>
+                    {verificationNotice && (
+                      <p role="status" className="text-xs text-emerald-600">
+                        {verificationNotice}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between text-xs">
+                      <button
+                        type="button"
+                        onClick={() => resendVerificationMutation.mutate()}
+                        disabled={resendVerificationMutation.isPending}
+                        style={{ color: t.accent }}
+                        className="font-medium hover:underline disabled:opacity-50"
+                      >
+                        {resendVerificationMutation.isPending ? 'Sending…' : 'Resend code'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAwaitingEmailVerification(false)
+                          setVerificationCode('')
+                          verificationMutation.reset()
+                        }}
+                        style={{ color: t.muted }}
+                        className="font-medium hover:underline"
+                      >
+                        Change details
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {!awaitingEmailVerification && <label className="block text-xs font-medium">
                   <span>Password</span>
                   <div
                     style={{
@@ -645,15 +772,20 @@ export function AuthPage({
                       {showPassword ? 'Hide' : 'Show'}
                     </button>
                   </div>
-                </label>
+                </label>}
 
-                {mode === 'login' && (
+                {!awaitingEmailVerification && mode === 'login' && (
                   <div className="flex justify-end">
                     <button
                       type="button"
                       onClick={() => {
                         setRecoveryEmail(email)
-                        setRecoverySubmitted(false)
+                        setRecoveryCode('')
+                        setNewPassword('')
+                        setRecoveryStep('request')
+                        setRecoveryNotice('')
+                        requestRecoveryMutation.reset()
+                        confirmRecoveryMutation.reset()
                         setShowRecovery(true)
                       }}
                       style={{ color: t.accent }}
@@ -673,15 +805,28 @@ export function AuthPage({
                   </p>
                 )}
 
+                {verificationMutation.isError && (
+                  <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-500">
+                    {verificationMutation.error.message}
+                  </p>
+                )}
+                {resendVerificationMutation.isError && (
+                  <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-500">
+                    {resendVerificationMutation.error.message}
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  disabled={authMutation.isPending}
+                  disabled={authMutation.isPending || verificationMutation.isPending}
                   style={{ backgroundColor: t.accent, color: t.accentInk }}
                   className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
                 >
                   <span>
-                    {authMutation.isPending
+                    {authMutation.isPending || verificationMutation.isPending
                       ? 'Please wait...'
+                      : awaitingEmailVerification
+                        ? 'Verify email'
                       : mode === 'login'
                         ? 'Sign in'
                         : 'Create account'}
@@ -689,6 +834,31 @@ export function AuthPage({
                   <span aria-hidden="true">→</span>
                 </button>
               </form>
+
+              <div className="mt-5">
+                <div className="mb-4 flex items-center gap-3 text-[10px] uppercase tracking-[0.16em]" style={{ color: t.muted }}>
+                  <span className="h-px flex-1" style={{ backgroundColor: t.border }} />
+                  or continue with
+                  <span className="h-px flex-1" style={{ backgroundColor: t.border }} />
+                </div>
+                <GoogleSignInButton
+                  clientId={GOOGLE_CLIENT_ID}
+                  language="en"
+                  mode={mode}
+                  disabled={googleAuthMutation.isPending || authMutation.isPending || verificationMutation.isPending}
+                  onCredential={(credential) => {
+                    setGoogleAuthError('')
+                    googleAuthMutation.reset()
+                    googleAuthMutation.mutate(credential)
+                  }}
+                  onError={setGoogleAuthError}
+                />
+                {(googleAuthError || googleAuthMutation.isError) && (
+                  <p role="alert" className="mt-2 text-center text-xs text-red-500">
+                    {googleAuthError || googleAuthMutation.error?.message || 'Google sign-in failed. Please try again.'}
+                  </p>
+                )}
+              </div>
 
               <div style={{ borderColor: t.border }} className="mt-5 border-t pt-4">
                 <button
@@ -1043,8 +1213,8 @@ export function AuthPage({
                 className="mt-5 space-y-4"
                 onSubmit={(event) => {
                   event.preventDefault()
-                  setRecoveryEmail(normalizeEmail(recoveryEmail))
-                  setRecoverySubmitted(true)
+                  if (recoveryStep === 'request') requestRecoveryMutation.mutate()
+                  if (recoveryStep === 'reset') confirmRecoveryMutation.mutate()
                 }}
               >
                 <label className="block text-xs font-medium">
@@ -1053,34 +1223,105 @@ export function AuthPage({
                     ref={recoveryInputRef}
                     type="email"
                     required
+                    readOnly={recoveryStep !== 'request'}
                     autoComplete="email"
                     placeholder="you@company.com"
                     value={recoveryEmail}
                     onChange={(event) => {
                       setRecoveryEmail(normalizeEmail(event.target.value))
-                      setRecoverySubmitted(false)
                     }}
                     className="cp-input mt-1.5 w-full rounded-xl px-3.5 py-3 text-sm"
                   />
                 </label>
-                {recoverySubmitted && (
-                  <p role="status" className="cp-recovery-demo-note rounded-xl p-3 text-sm">
-                    Password reset functionality is currently in demo mode. Email delivery is not
-                    configured yet.
+
+                {recoveryStep === 'reset' && (
+                  <>
+                    <label className="block text-xs font-medium">
+                      <span>6-digit reset code</span>
+                      <input
+                        type="text"
+                        required
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        maxLength={6}
+                        value={recoveryCode}
+                        onChange={(event) => setRecoveryCode(event.target.value.replace(/\D/g, ''))}
+                        className="cp-input mt-1.5 w-full rounded-xl px-3.5 py-3 text-sm tracking-[0.3em]"
+                      />
+                    </label>
+                    <label className="block text-xs font-medium">
+                      <span>New password</span>
+                      <input
+                        type="password"
+                        required
+                        minLength={8}
+                        maxLength={128}
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(event) => setNewPassword(event.target.value)}
+                        className="cp-input mt-1.5 w-full rounded-xl px-3.5 py-3 text-sm"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="cp-recovery-back w-full py-1 text-sm font-semibold"
+                      onClick={() => requestRecoveryMutation.mutate()}
+                      disabled={requestRecoveryMutation.isPending}
+                    >
+                      Resend code
+                    </button>
+                  </>
+                )}
+
+                {recoveryNotice && (
+                  <p role={recoveryStep === 'complete' ? 'status' : 'status'} className="cp-recovery-demo-note rounded-xl p-3 text-sm">
+                    {recoveryNotice}
                   </p>
                 )}
+                {(requestRecoveryMutation.isError || confirmRecoveryMutation.isError) && (
+                  <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600">
+                    {requestRecoveryMutation.error?.message || confirmRecoveryMutation.error?.message}
+                  </p>
+                )}
+                {recoveryStep === 'complete' && (
+                  <button
+                    type="button"
+                    className="cp-btn cp-auth-submit w-full rounded-xl py-3 text-sm font-semibold"
+                    onClick={() => setShowRecovery(false)}
+                  >
+                    Return to Sign In
+                  </button>
+                )}
+                {recoveryStep !== 'complete' && (
                 <button
                   type="submit"
-                  className="cp-btn cp-auth-submit w-full rounded-xl py-3 text-sm font-semibold"
+                  disabled={requestRecoveryMutation.isPending || confirmRecoveryMutation.isPending}
+                  className="cp-btn cp-auth-submit w-full rounded-xl py-3 text-sm font-semibold disabled:opacity-60"
                 >
-                  Send Reset Link
+                  {requestRecoveryMutation.isPending || confirmRecoveryMutation.isPending
+                    ? 'Please wait…'
+                    : recoveryStep === 'request'
+                      ? 'Send verification code'
+                      : 'Reset password'}
                 </button>
+                )}
                 <button
                   type="button"
                   className="cp-recovery-back w-full py-1 text-sm font-semibold"
-                  onClick={() => setShowRecovery(false)}
+                  onClick={() => {
+                    if (recoveryStep === 'reset') {
+                      setRecoveryStep('request')
+                      setRecoveryCode('')
+                      setNewPassword('')
+                      requestRecoveryMutation.reset()
+                      confirmRecoveryMutation.reset()
+                      return
+                    }
+                    setShowRecovery(false)
+                  }}
                 >
-                  Return to Sign In
+                  {recoveryStep === 'reset' ? 'Use a different email' : 'Return to Sign In'}
                 </button>
               </form>
             </section>

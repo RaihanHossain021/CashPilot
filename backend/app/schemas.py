@@ -64,6 +64,39 @@ class TokenResponse(BaseModel):
     user: UserOut
 
 
+class RegistrationCodeResponse(BaseModel):
+    email: str
+    message: str
+
+
+class EmailRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if "@" not in cleaned or cleaned.startswith("@") or cleaned.endswith("@"):
+            raise ValueError("Invalid email address")
+        return cleaned
+
+
+class EmailCodeRequest(EmailRequest):
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class PasswordResetConfirm(EmailCodeRequest):
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class GoogleSignInRequest(BaseModel):
+    credential: str = Field(min_length=1, max_length=8192)
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
 class BusinessCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     vertical: Literal["grocery", "service", "other"] = "grocery"
