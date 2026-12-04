@@ -11,6 +11,7 @@ from app.advisor.llm import StructuredAnswerResult
 from app.config import settings
 from app.models import CashMovement, InventoryMovement, Product, Transaction, User
 from app.services import voice as voice_service
+from tests.auth_helpers import register_verified_user
 
 
 class MockVoiceLLM:
@@ -35,10 +36,7 @@ class MockVoiceLLM:
 
 
 def _setup_business(client: TestClient, email: str, name: str) -> dict[str, str]:
-    token = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": "password1234", "name": name},
-    ).json()["access_token"]
+    token = register_verified_user(client, email, "password1234", name)["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     client.post(
         "/api/v1/business",

@@ -10,13 +10,19 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Business, CashMovement, User
+from app.services import google_identity
+from tests.auth_helpers import (
+    AUTH_EMAIL_OUTBOX,
+    register_verified_user,
+    verify_registered_email,
+)
 
 
 def _auth_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_register_login_and_token_claims(client: TestClient) -> None:
+def test_register_login_and_token_claims(client: TestClient, db_session: Session) -> None:
     res = client.post(
         "/api/v1/auth/register",
         json={
@@ -25,8 +31,9 @@ def test_register_login_and_token_claims(client: TestClient) -> None:
             "name": "Alice Merchant",
         },
     )
-    assert res.status_code == 201
-    body = res.json()
+    assert res.status_code == 202
+    assert db_session.query(User).filter(User.email == "alice@example.com").first() is None
+    body = verify_registered_email(client, "alice@example.com")
     assert body["token_type"] == "bearer"
     assert body["user"]["email"] == "alice@example.com"
 
@@ -68,16 +75,103 @@ def test_register_login_and_token_claims(client: TestClient) -> None:
     assert login_missing.status_code == 401
 
 
-def test_business_onboarding_and_one_per_user(client: TestClient) -> None:
-    reg = client.post(
+def test_email_verification_rejects_wrong_codes_and_throttles_attempts(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    response = client.post(
         "/api/v1/auth/register",
+        json={"email": "verify@example.com", "password": "password1234", "name": "Verify"},
+    )
+    assert response.status_code == 202
+    code = AUTH_EMAIL_OUTBOX[("registration", "verify@example.com")]
+    wrong_code = "000000" if code != "000000" else "000001"
+
+    for attempt in range(settings.email_code_max_attempts):
+        response = client.post(
+            "/api/v1/auth/verify-email",
+            json={"email": "verify@example.com", "code": wrong_code},
+        )
+        assert response.status_code == (400 if attempt < settings.email_code_max_attempts - 1 else 429)
+    assert db_session.query(User).filter(User.email == "verify@example.com").first() is None
+
+
+def test_password_reset_code_changes_password_and_does_not_disclose_account_existence(
+    client: TestClient,
+) -> None:
+    register_verified_user(client, "reset@example.com", "old-password-123", "Reset Owner")
+    known = client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "reset@example.com"},
+    )
+    unknown = client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "unknown@example.com"},
+    )
+    assert known.status_code == 200
+    assert unknown.status_code == 200
+    assert known.json() == unknown.json()
+
+    code = AUTH_EMAIL_OUTBOX[("password_reset", "reset@example.com")]
+    changed = client.post(
+        "/api/v1/auth/password-reset/confirm",
         json={
-            "email": "owner@example.com",
-            "password": "strong-password-123",
-            "name": "Shop Owner",
+            "email": "reset@example.com",
+            "code": code,
+            "new_password": "new-password-123",
         },
     )
-    token = reg.json()["access_token"]
+    assert changed.status_code == 200
+    assert client.post(
+        "/api/v1/auth/login",
+        json={"email": "reset@example.com", "password": "old-password-123"},
+    ).status_code == 401
+    assert client.post(
+        "/api/v1/auth/login",
+        json={"email": "reset@example.com", "password": "new-password-123"},
+    ).status_code == 200
+
+
+def test_google_sign_in_requires_verified_email_and_returns_token(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        google_identity,
+        "verify_google_credential",
+        lambda _credential: {
+            "email": "google@example.com",
+            "email_verified": True,
+            "name": "Google Owner",
+        },
+    )
+    response = client.post("/api/v1/auth/google", json={"credential": "test-token"})
+
+    assert response.status_code == 200
+    assert response.json()["user"]["email"] == "google@example.com"
+    assert response.json()["user"]["name"] == "Google Owner"
+    assert db_session.query(User).filter(User.email == "google@example.com").count() == 1
+
+    monkeypatch.setattr(
+        google_identity,
+        "verify_google_credential",
+        lambda _credential: {
+            "email": "unverified@example.com",
+            "email_verified": False,
+            "name": "Unverified",
+        },
+    )
+    rejected = client.post("/api/v1/auth/google", json={"credential": "test-token"})
+    assert rejected.status_code == 401
+    assert db_session.query(User).filter(User.email == "unverified@example.com").count() == 0
+
+
+def test_business_onboarding_and_one_per_user(client: TestClient) -> None:
+    reg = register_verified_user(
+        client, "owner@example.com", "strong-password-123", "Shop Owner"
+    )
+    token = reg["access_token"]
 
     missing_biz = client.get("/api/v1/business", headers=_auth_headers(token))
     assert missing_biz.status_code == 404
@@ -111,14 +205,12 @@ def test_business_onboarding_and_one_per_user(client: TestClient) -> None:
 
 
 def test_tenant_isolation_and_master_data(client: TestClient) -> None:
-    token_a = client.post(
-        "/api/v1/auth/register",
-        json={"email": "a@example.com", "password": "password1234", "name": "Owner A"},
-    ).json()["access_token"]
-    token_b = client.post(
-        "/api/v1/auth/register",
-        json={"email": "b@example.com", "password": "password1234", "name": "Owner B"},
-    ).json()["access_token"]
+    token_a = register_verified_user(
+        client, "a@example.com", "password1234", "Owner A"
+    )["access_token"]
+    token_b = register_verified_user(
+        client, "b@example.com", "password1234", "Owner B"
+    )["access_token"]
 
     biz_a = client.post(
         "/api/v1/business",
@@ -237,10 +329,9 @@ def test_cash_movement_partial_idempotency_index(db_session: Session) -> None:
 
 
 def test_starter_catalog_populates_and_is_idempotent(client: TestClient) -> None:
-    token = client.post(
-        "/api/v1/auth/register",
-        json={"email": "starter@example.com", "password": "password1234", "name": "Starter Owner"},
-    ).json()["access_token"]
+    token = register_verified_user(
+        client, "starter@example.com", "password1234", "Starter Owner"
+    )["access_token"]
     client.post(
         "/api/v1/business",
         headers=_auth_headers(token),

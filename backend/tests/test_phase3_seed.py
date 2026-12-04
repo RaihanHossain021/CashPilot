@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import CashMovement, InventoryMovement, Product, Transaction
 from app.seed import GROCERY_DEMO_EMAIL, GROCERY_DEMO_PASSWORD, seed_grocery_demo
+from tests.auth_helpers import register_verified_user
 
 FIXED_TODAY = dt.date(2026, 11, 28)
 
@@ -103,11 +104,10 @@ def test_seed_endpoint_blocked_outside_dev(client: TestClient, monkeypatch: pyte
 
 
 def test_seed_does_not_wipe_existing_merchant(client: TestClient, db_session: Session) -> None:
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={"email": "real.merchant@example.com", "password": "password1234", "name": "Real"},
+    reg = register_verified_user(
+        client, "real.merchant@example.com", "password1234", "Real"
     )
-    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    headers = {"Authorization": f"Bearer {reg['access_token']}"}
     biz = client.post(
         "/api/v1/business",
         headers=headers,

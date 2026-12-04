@@ -9,6 +9,7 @@ from app.advisor.tools import execute_tool
 from app.models import CashMovement, InventoryMovement, ScheduledEvent, Transaction, TransactionItem
 from app.seed import GROCERY_DEMO_EMAIL, GROCERY_DEMO_PASSWORD, seed_grocery_demo
 from app.services import forecast
+from tests.auth_helpers import register_verified_user
 
 
 def _auth_headers(client: TestClient, email: str, password: str) -> dict[str, str]:
@@ -197,11 +198,10 @@ def test_scenario_validation_wrong_type_and_cross_tenant(
     )
 
     # Another business's target ID -> 404
-    reg_b = client.post(
-        "/api/v1/auth/register",
-        json={"email": "other_sc@example.com", "password": "password1234", "name": "Other"},
+    reg_b = register_verified_user(
+        client, "other_sc@example.com", "password1234", "Other"
     )
-    headers_b = {"Authorization": f"Bearer {reg_b.json()['access_token']}"}
+    headers_b = {"Authorization": f"Bearer {reg_b['access_token']}"}
     client.post(
         "/api/v1/business",
         headers=headers_b,

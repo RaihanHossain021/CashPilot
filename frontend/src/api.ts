@@ -8,12 +8,14 @@ import type {
   DashboardResponse,
   ForecastResponse,
   InventoryResponse,
+  MessageResponse,
   PartiesBalanceResponse,
   ProductCreatePayload,
   ProductOut,
   ProductWithInitialStockPayload,
   ProductUpdatePayload,
   PartyUpdatePayload,
+  RegistrationCodeResponse,
   ReadinessResponse,
   ScenarioOptionsResponse,
   ScenarioRequestPayload,
@@ -130,14 +132,48 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  register(payload: { email: string; password: string; name: string }): Promise<TokenResponse> {
-    return request<TokenResponse>('/api/v1/auth/register', {
+  register(payload: { email: string; password: string; name: string }): Promise<RegistrationCodeResponse> {
+    return request<RegistrationCodeResponse>('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  verifyEmail(payload: { email: string; code: string }): Promise<TokenResponse> {
+    return request<TokenResponse>('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  resendVerificationCode(payload: { email: string }): Promise<MessageResponse> {
+    return request<MessageResponse>('/api/v1/auth/register/resend-code', {
       method: 'POST',
       body: JSON.stringify(payload),
     })
   },
   login(payload: { email: string; password: string }): Promise<TokenResponse> {
     return request<TokenResponse>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  googleSignIn(credential: string): Promise<TokenResponse> {
+    return request<TokenResponse>('/api/v1/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    })
+  },
+  requestPasswordReset(payload: { email: string }): Promise<MessageResponse> {
+    return request<MessageResponse>('/api/v1/auth/password-reset/request', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  confirmPasswordReset(payload: {
+    email: string
+    code: string
+    new_password: string
+  }): Promise<MessageResponse> {
+    return request<MessageResponse>('/api/v1/auth/password-reset/confirm', {
       method: 'POST',
       body: JSON.stringify(payload),
     })
