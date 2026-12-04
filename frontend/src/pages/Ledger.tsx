@@ -5,6 +5,7 @@ import { ContentAreaBackdrop } from '../components/ContentAreaBackdrop'
 import { api, formatMoney, formatQty, newIdempotencyKey } from '../api'
 import type { BusinessOut, TransactionOut } from '../types'
 import { normalizeText } from '../validation'
+import { bn, useAppLanguage } from '../components/LanguageContext'
 
 interface LedgerPageProps {
   business: BusinessOut
@@ -19,6 +20,7 @@ function getTodayIso(): string {
 }
 
 export function LedgerPage({ business }: LedgerPageProps) {
+  const { language } = useAppLanguage()
   const queryClient = useQueryClient()
 
   const [filterType, setFilterType] = useState<string>('')
@@ -168,13 +170,13 @@ export function LedgerPage({ business }: LedgerPageProps) {
         <div>
           <div className="cp-eyebrow-text flex items-center gap-2 text-xs font-medium">
             <span className="cp-eyebrow-line" />
-            <span className="uppercase tracking-[0.18em]">Transactions</span>
+            <span className="uppercase tracking-[0.18em]">{bn(language, 'Transactions')}</span>
           </div>
           <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Transactions
+            {bn(language, 'Transactions')}
           </h1>
           <p className="text-sm text-slate-500">
-            Post sales, purchases, expenses, and partial payments with server-verified balances.
+            {bn(language, 'Post sales, purchases, expenses, and partial payments with server-verified balances.')}
           </p>
         </div>
         <button
@@ -182,24 +184,24 @@ export function LedgerPage({ business }: LedgerPageProps) {
           onClick={() => setShowOpeningCash(true)}
           className="cp-btn min-h-[40px] px-4 py-2 rounded-xl glass-panel text-sm font-medium text-[#0d7480] hover:text-[#0a5c66]"
         >
-          Set opening cash
+          {bn(language, 'Set opening cash')}
         </button>
       </div>
-      {openingCashMutation.isSuccess && <p role="status" className="text-xs text-emerald-700">Opening cash saved.</p>}
-      {paymentMutation.isSuccess && <p role="status" className="text-xs text-emerald-700">Payment recorded successfully.</p>}
+      {openingCashMutation.isSuccess && <p role="status" className="text-xs text-emerald-700">{bn(language, 'Opening cash saved.')}</p>}
+      {paymentMutation.isSuccess && <p role="status" className="text-xs text-emerald-700">{bn(language, 'Payment recorded successfully.')}</p>}
 
       {/* Create Transaction Form */}
       <section className="cp-ledger-entry-panel glass-panel rounded-3xl p-6">
         {txType !== 'expense' && (missingProducts || missingSuppliers) && (
           <div className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800">
             {missingProducts
-              ? 'No products found in Inventory yet. Add products in the Inventory tab first so they appear here.'
-              : 'No suppliers found in Parties yet. Add a supplier in the Parties tab to link purchases.'}
+              ? bn(language, 'No products found in Inventory yet. Add products in the Inventory tab first so they appear here.')
+              : bn(language, 'No suppliers found in Parties yet. Add a supplier in the Parties tab to link purchases.')}
           </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-900">Record entry</h2>
+          <h2 className="text-base font-semibold text-slate-900">{bn(language, 'Record entry')}</h2>
           <div className="flex rounded-xl bg-slate-900/[0.05] p-1">
             {(['sale', 'purchase', 'expense'] as const).map((t) => (
               <button
@@ -224,7 +226,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
                   txType === t ? 'bg-[#13252f] text-white' : 'text-slate-600'
                 }`}
               >
-                {t}
+                {bn(language, t === 'sale' ? 'Sales' : t === 'purchase' ? 'Purchases' : 'Expenses')}
               </button>
             ))}
           </div>
@@ -242,7 +244,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
             <>
               <label className="block text-xs">
                 <span className="font-medium text-slate-700">
-                  {txType === 'sale' ? 'Customer' : 'Supplier'}
+                  {bn(language, txType === 'sale' ? 'Customer' : 'Supplier')}
                 </span>
                 <select
                   value={partyId}
@@ -250,7 +252,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
                 >
                   <option value="">
-                    {txType === 'sale' ? 'Walk-in / cash sale' : 'Select supplier'}
+                    {bn(language, txType === 'sale' ? 'Walk-in / cash sale' : 'Select supplier')}
                   </option>
                   {(txType === 'sale' ? customersQuery.data : suppliersQuery.data)?.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -261,14 +263,14 @@ export function LedgerPage({ business }: LedgerPageProps) {
               </label>
 
               <label className="block text-xs">
-                <span className="font-medium text-slate-700">Product</span>
+                <span className="font-medium text-slate-700">{bn(language, 'Product')}</span>
                 <select
                   required
                   value={productId}
                   onChange={(e) => setProductId(e.target.value)}
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
                 >
-                  <option value="">Select product...</option>
+                  <option value="">{bn(language, 'Select product...')}</option>
                   {productsQuery.data?.map((prod) => (
                     <option key={prod.id} value={prod.id}>
                       {prod.name} ({prod.sku})
@@ -278,7 +280,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
               </label>
 
               <label className="block text-xs">
-                <span className="font-medium text-slate-700">Quantity</span>
+                <span className="font-medium text-slate-700">{bn(language, 'Quantity')}</span>
                 <input
                   type="number"
                   required
@@ -292,13 +294,13 @@ export function LedgerPage({ business }: LedgerPageProps) {
 
               <label className="block text-xs">
                 <span className="font-medium text-slate-700">
-                  Unit price (optional, defaults from catalog)
+                  {bn(language, 'Unit price (optional, defaults from catalog)')}
                 </span>
                 <input
                   type="number"
                   min="0"
                   step="0.01"
-                  placeholder="Default"
+                  placeholder={bn(language, 'Default')}
                   value={unitPrice}
                   onChange={(e) => setUnitPrice(e.target.value)}
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm tabular-nums"
@@ -310,7 +312,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
           {txType === 'expense' && (
             <label className="block text-xs">
               <span className="font-medium text-slate-700">
-                Expense amount ({business.currency})
+                {bn(language, 'Expense amount')} ({business.currency})
               </span>
               <input
                 type="number"
@@ -325,7 +327,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
           )}
 
           <label className="block text-xs">
-            <span className="font-medium text-slate-700">Paid now ({business.currency})</span>
+            <span className="font-medium text-slate-700">{bn(language, 'Paid now')} ({business.currency})</span>
             <input
               type="number"
               required
@@ -339,7 +341,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
 
           {txType !== 'expense' && (
             <label className="block text-xs">
-              <span className="font-medium text-slate-700">Discount ({business.currency})</span>
+              <span className="font-medium text-slate-700">{bn(language, 'Discount')} ({business.currency})</span>
               <input
                 type="number"
                 min="0"
@@ -352,7 +354,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
           )}
 
           <label className="block text-xs">
-            <span className="font-medium text-slate-700">Date</span>
+            <span className="font-medium text-slate-700">{bn(language, 'Date')}</span>
             <input
               type="date"
               required
@@ -370,7 +372,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
           </label>
 
           <label className="block text-xs">
-            <span className="font-medium text-slate-700">Due date (optional for credit)</span>
+            <span className="font-medium text-slate-700">{bn(language, 'Due date (optional for credit)')}</span>
             <input
               type="date"
               min={txDate >= todayIso ? txDate : todayIso}
@@ -381,10 +383,10 @@ export function LedgerPage({ business }: LedgerPageProps) {
           </label>
 
           <label className="block text-xs sm:col-span-2 lg:col-span-3">
-            <span className="font-medium text-slate-700">Notes</span>
+            <span className="font-medium text-slate-700">{bn(language, 'Notes')}</span>
             <input
               type="text"
-              placeholder="Optional description"
+              placeholder={bn(language, 'Optional description')}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
@@ -397,7 +399,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
               disabled={createTxMutation.isPending}
               className="cp-btn w-full min-h-[40px] rounded-xl bg-[#0d7480] text-white text-sm font-medium hover:bg-[#0a5c66] disabled:opacity-60"
             >
-              {createTxMutation.isPending ? 'Posting...' : `Post ${txType}`}
+              {createTxMutation.isPending ? bn(language, 'Posting...') : bn(language, `Post ${txType}`)}
             </button>
           </div>
         </form>
@@ -407,25 +409,25 @@ export function LedgerPage({ business }: LedgerPageProps) {
             {createTxMutation.error.message}
           </p>
         )}
-        {createTxMutation.isSuccess && <p role="status" className="mt-3 text-xs text-emerald-700">{txType === 'expense' ? 'Expense' : txType === 'purchase' ? 'Purchase' : 'Sale'} posted successfully.</p>}
+        {createTxMutation.isSuccess && <p role="status" className="mt-3 text-xs text-emerald-700">{bn(language, `${txType === 'expense' ? 'Expense' : txType === 'purchase' ? 'Purchase' : 'Sale'} posted successfully.`)}</p>}
       </section>
 
       {/* Transactions Table */}
       <section className="cp-ledger-history-panel glass-panel rounded-3xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-900">Posted transactions</h2>
+          <h2 className="text-base font-semibold text-slate-900">{bn(language, 'Posted transactions')}</h2>
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
               className="cp-input rounded-xl px-3 py-1.5 text-xs"
             >
-              <option value="">All types</option>
-              <option value="sale">Sales</option>
-              <option value="purchase">Purchases</option>
-              <option value="expense">Expenses</option>
-              <option value="sale_return">Sale returns</option>
-              <option value="purchase_return">Purchase returns</option>
+              <option value="">{bn(language, 'All types')}</option>
+              <option value="sale">{bn(language, 'Sales')}</option>
+              <option value="purchase">{bn(language, 'Purchases')}</option>
+              <option value="expense">{bn(language, 'Expenses')}</option>
+              <option value="sale_return">{bn(language, 'Sale returns')}</option>
+              <option value="purchase_return">{bn(language, 'Purchase returns')}</option>
             </select>
             <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 px-2">
               <input
@@ -434,7 +436,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
                 onChange={(e) => setUnpaidOnly(e.target.checked)}
                 className="rounded border-slate-300"
               />
-              Unpaid only
+              {bn(language, 'Unpaid only')}
             </label>
           </div>
         </div>
@@ -443,14 +445,14 @@ export function LedgerPage({ business }: LedgerPageProps) {
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-900/10 text-xs uppercase text-slate-500">
               <tr>
-                <th className="py-2.5 pr-4">Date</th>
-                <th className="py-2.5 pr-4">Type</th>
-                <th className="py-2.5 pr-4">Notes / Items</th>
-                <th className="py-2.5 pr-4 text-right">Total</th>
-                <th className="py-2.5 pr-4 text-right">Paid</th>
-                <th className="py-2.5 pr-4 text-right">Balance due</th>
-                <th className="py-2.5 pr-4">Due date</th>
-                <th className="py-2.5 text-right">Action</th>
+                <th className="py-2.5 pr-4">{bn(language, 'Date')}</th>
+                <th className="py-2.5 pr-4">{bn(language, 'Type')}</th>
+                <th className="py-2.5 pr-4">{bn(language, 'Notes / Items')}</th>
+                <th className="py-2.5 pr-4 text-right">{bn(language, 'Total')}</th>
+                <th className="py-2.5 pr-4 text-right">{bn(language, 'Paid')}</th>
+                <th className="py-2.5 pr-4 text-right">{bn(language, 'Balance due')}</th>
+                <th className="py-2.5 pr-4">{bn(language, 'Due date')}</th>
+                <th className="py-2.5 text-right">{bn(language, 'Action')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-900/8">
@@ -463,7 +465,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
                     <td className="py-3 pr-4 tabular-nums text-xs text-slate-600">{tx.date}</td>
                     <td className="py-3 pr-4">
                       <span className="inline-block px-2 py-0.5 rounded-md text-xs font-medium capitalize bg-slate-900/[0.06] text-slate-800">
-                        {tx.type.replace('_', ' ')}
+                        {bn(language, tx.type.replace('_', ' '))}
                       </span>
                     </td>
                     <td className="py-3 pr-4 text-xs text-slate-700 max-w-xs truncate">
@@ -523,9 +525,9 @@ export function LedgerPage({ business }: LedgerPageProps) {
           aria-labelledby="opening-cash-title"
         >
           <div className="glass-panel cp-enter my-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl bg-white/90 p-6">
-            <h3 id="opening-cash-title" className="text-base font-semibold text-slate-900">Set Opening Cash</h3>
+            <h3 id="opening-cash-title" className="text-base font-semibold text-slate-900">{bn(language, 'Set Opening Cash')}</h3>
             <p className="text-xs text-slate-500 mt-1">
-              Upserts your business opening cash balance without double-counting.
+              {bn(language, 'Upserts your business opening cash balance without double-counting.')}
             </p>
             <form
               className="mt-4 space-y-3"
@@ -536,7 +538,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
               }}
             >
               <label className="block text-xs">
-                <span className="font-medium text-slate-700">Amount ({business.currency})</span>
+                <span className="font-medium text-slate-700">{bn(language, 'Amount')} ({business.currency})</span>
                 <input
                   type="number"
                   required
@@ -548,7 +550,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
                 />
               </label>
               <label className="block text-xs">
-                <span className="font-medium text-slate-700">As of date</span>
+                <span className="font-medium text-slate-700">{bn(language, 'As of date')}</span>
                 <input
                   type="date"
                   required
@@ -564,14 +566,14 @@ export function LedgerPage({ business }: LedgerPageProps) {
                   onClick={() => setShowOpeningCash(false)}
                   className="cp-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100"
                 >
-                  Cancel
+                  {bn(language, 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={openingCashMutation.isPending}
                   className="cp-btn px-4 py-1.5 rounded-xl bg-[#0d7480] text-white text-xs font-medium"
                 >
-                  Save opening cash
+                  {bn(language, 'Save opening cash')}
                 </button>
               </div>
             </form>
@@ -590,9 +592,9 @@ export function LedgerPage({ business }: LedgerPageProps) {
           aria-modal="true"
         >
           <div className="glass-panel cp-enter pointer-events-auto w-full max-w-sm rounded-2xl p-6 bg-white/90">
-            <h3 className="text-base font-semibold text-slate-900">Record Payment</h3>
+            <h3 className="text-base font-semibold text-slate-900">{bn(language, 'Record Payment')}</h3>
             <p className="text-xs text-slate-500 mt-1">
-              Remaining balance: {formatMoney(payingTx.balance_due, business.currency)}
+              {bn(language, 'Remaining balance')}: {formatMoney(payingTx.balance_due, business.currency)}
             </p>
             <form
               className="mt-4 space-y-3"
@@ -603,7 +605,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
               }}
             >
               <label className="block text-xs">
-                <span className="font-medium text-slate-700">Amount ({business.currency})</span>
+                <span className="font-medium text-slate-700">{bn(language, 'Amount')} ({business.currency})</span>
                 <input
                   type="number"
                   required
@@ -615,7 +617,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
                 />
               </label>
               <label className="block text-xs">
-                <span className="font-medium text-slate-700">Payment date</span>
+                <span className="font-medium text-slate-700">{bn(language, 'Payment date')}</span>
                 <input
                   type="date"
                   required
@@ -626,7 +628,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
                 />
               </label>
               <label className="block text-xs">
-                <span className="font-medium text-slate-700">Note</span>
+                <span className="font-medium text-slate-700">{bn(language, 'Note')}</span>
                 <input
                   type="text"
                   value={paymentNote}
@@ -643,14 +645,14 @@ export function LedgerPage({ business }: LedgerPageProps) {
                   onClick={() => setPayingTx(null)}
                   className="cp-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100"
                 >
-                  Cancel
+                  {bn(language, 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={paymentMutation.isPending}
                   className="cp-btn px-4 py-1.5 rounded-xl bg-[#0d7480] text-white text-xs font-medium"
                 >
-                  {paymentMutation.isPending ? 'Recording...' : 'Confirm payment'}
+                  {paymentMutation.isPending ? bn(language, 'Recording...') : bn(language, 'Confirm payment')}
                 </button>
               </div>
             </form>

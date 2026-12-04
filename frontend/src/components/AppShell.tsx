@@ -3,6 +3,7 @@ import { RevealOnScroll } from './RevealOnScroll'
 import { CursorSpotlight } from './CursorSpotlight'
 import { GlobalSearch } from './GlobalSearch'
 import type { BusinessOut } from '../types'
+import { bn, useAppLanguage } from './LanguageContext'
 
 export type NavTab = 'dashboard' | 'ledger' | 'parties' | 'inventory' | 'advisor' | 'scenarios' | 'profile'
 
@@ -45,6 +46,7 @@ export function AppShell({
   const [isDarkTheme, setIsDarkTheme] = useState(
     () => window.localStorage.getItem('cashpilot-theme') === 'dark',
   )
+  const { language, toggleLanguage } = useAppLanguage()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
     () => window.localStorage.getItem('cashpilot-sidebar') === 'collapsed',
   )
@@ -90,7 +92,7 @@ export function AppShell({
           style={{ backgroundColor: shellColors.card, borderColor: shellColors.border }}
           className="cp-header-inner mx-auto max-w-[1720px] rounded-2xl border px-4 py-2"
         >
-          <a href="#/dashboard" aria-label="Go to CashPilot Dashboard" title="Dashboard" className="cp-header-brand cp-btn flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl text-left no-underline hover:opacity-85">
+          <a href="#/dashboard" aria-label={bn(language, 'Go to CashPilot Dashboard', 'ক্যাশপাইলট ড্যাশবোর্ডে যান')} title={bn(language, 'Dashboard')} className="cp-header-brand cp-btn flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl text-left no-underline hover:opacity-85">
             <span
               style={{ backgroundColor: shellColors.accentSoft, color: shellColors.accent }}
               className="cp-brand-mark flex h-8 w-8 items-center justify-center rounded-lg"
@@ -114,19 +116,22 @@ export function AppShell({
               <span>{business.currency}</span>
               <span aria-hidden="true">·</span>
               <span>
-                Reserve <span className="tabular-nums font-semibold">{Number(business.min_cash_reserve).toLocaleString()}</span>
+                {bn(language, 'Reserve')} <span className="tabular-nums font-semibold">{Number(business.min_cash_reserve).toLocaleString()}</span>
               </span>
             </p>
           </div>
 
           <div className="cp-header-actions flex items-center gap-1.5">
             <GlobalSearch business={business} />
+            <button type="button" onClick={toggleLanguage} aria-label={bn(language, language === 'en' ? 'Switch language to Bangla' : 'Switch language to English')} aria-pressed={language === 'bn'} style={{ backgroundColor: shellColors.bg, borderColor: shellColors.border, color: shellColors.ink }} className="cp-btn h-8 rounded-lg border px-2.5 text-xs font-semibold">
+              {language === 'en' ? 'বাংলা' : 'English'}
+            </button>
             <button
               type="button"
               onClick={() => setIsDarkTheme((current) => !current)}
               aria-pressed={isDarkTheme}
-              aria-label={isDarkTheme ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={isDarkTheme ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={bn(language, isDarkTheme ? 'Switch to light mode' : 'Switch to dark mode')}
+              title={bn(language, isDarkTheme ? 'Switch to light mode' : 'Switch to dark mode')}
               style={{ backgroundColor: shellColors.bg, borderColor: shellColors.border, color: shellColors.ink }}
               className="cp-btn flex h-8 w-8 items-center justify-center rounded-lg border"
             >
@@ -138,8 +143,8 @@ export function AppShell({
             </button>
             <a
               href="#/profile"
-              aria-label="Open Business Profile"
-              title="Business Profile"
+              aria-label={bn(language, 'Open Business Profile')}
+              title={bn(language, 'Business Profile')}
               style={{ borderColor: shellColors.border, color: shellColors.ink }}
               className="cp-btn flex h-8 w-8 items-center justify-center rounded-lg border no-underline hover:opacity-80"
             >
@@ -159,22 +164,22 @@ export function AppShell({
           <div className="cp-sidebar-heading flex min-h-8 items-center justify-between gap-2 px-2 py-1.5">
             {!isSidebarCollapsed && (
               <span style={{ color: shellColors.muted }} className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.13em]">
-                <span style={{ backgroundColor: shellColors.accent }} className="h-1.5 w-1.5 rounded-full" aria-hidden="true" />Navigation
+              <span style={{ backgroundColor: shellColors.accent }} className="h-1.5 w-1.5 rounded-full" aria-hidden="true" />{bn(language, 'Navigation')}
               </span>
             )}
             <button
               type="button"
               onClick={() => setIsSidebarCollapsed((current) => !current)}
-              aria-label={isSidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+              aria-label={bn(language, isSidebarCollapsed ? 'Expand navigation' : 'Collapse navigation')}
               aria-expanded={!isSidebarCollapsed}
-              title={isSidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+              title={bn(language, isSidebarCollapsed ? 'Expand navigation' : 'Collapse navigation')}
               style={{ color: shellColors.muted }}
               className="cp-btn cp-sidebar-collapse ml-auto flex h-7 w-7 items-center justify-center rounded-lg border border-transparent hover:opacity-100"
             >
               {isSidebarCollapsed ? '›' : '‹'}
             </button>
           </div>
-          <nav aria-label="Primary navigation" className="cp-sidebar-nav mt-1 flex flex-1 flex-col gap-0.5">
+          <nav aria-label={bn(language, 'Primary navigation')} className="cp-sidebar-nav mt-1 flex flex-1 flex-col gap-0.5">
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id
               return (
@@ -182,8 +187,8 @@ export function AppShell({
                   key={item.id}
                   href={`#/${item.id}`}
                   aria-current={active ? 'page' : undefined}
-                  aria-label={item.label}
-                  title={isSidebarCollapsed ? item.label : undefined}
+                  aria-label={bn(language, item.label)}
+                  title={isSidebarCollapsed ? bn(language, item.label) : undefined}
                   className={`cp-btn cp-sidebar-link flex min-h-[36px] items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-left text-[13px] font-medium no-underline ${
                     active ? 'cp-sidebar-link-active' : ''
                   }`}
@@ -191,21 +196,21 @@ export function AppShell({
                   <span className="cp-sidebar-mark flex h-6 w-6 shrink-0 items-center justify-center rounded-lg">
                     <WorkspaceIcon name={item.icon} className="h-4 w-4" />
                   </span>
-                  <span className="cp-nav-label min-w-0 flex-1 truncate">{item.label}</span>
+                  <span className="cp-nav-label min-w-0 flex-1 truncate">{bn(language, item.label)}</span>
               </a>
               )
             })}
           </nav>
           <div style={{ borderColor: shellColors.border }} className="cp-sidebar-footer mt-auto border-t pt-2">
-            <a href="#/profile" aria-current={activeTab === 'profile' ? 'page' : undefined} aria-label="Open Business Profile" title={isSidebarCollapsed ? 'Profile' : undefined} className={`cp-btn cp-sidebar-link flex min-h-[36px] w-full items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-left text-[13px] font-medium no-underline ${activeTab === 'profile' ? 'cp-sidebar-link-active' : ''}`}>
+            <a href="#/profile" aria-current={activeTab === 'profile' ? 'page' : undefined} aria-label={bn(language, 'Open Business Profile')} title={isSidebarCollapsed ? bn(language, 'Profile') : undefined} className={`cp-btn cp-sidebar-link flex min-h-[36px] w-full items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-left text-[13px] font-medium no-underline ${activeTab === 'profile' ? 'cp-sidebar-link-active' : ''}`}>
               <span className="cp-sidebar-mark flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"><WorkspaceIcon name="profile" className="h-4 w-4" /></span>
-              <span className="cp-nav-label min-w-0 flex-1 truncate">Profile</span>
+              <span className="cp-nav-label min-w-0 flex-1 truncate">{bn(language, 'Profile')}</span>
             </a>
-            <button type="button" onClick={onSignOut} aria-label="Sign out" title={isSidebarCollapsed ? 'Sign out' : undefined} className="cp-btn cp-sidebar-link mt-0.5 flex min-h-[36px] w-full items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-left text-[13px] font-medium hover:bg-red-500/10 hover:text-red-500">
+            <button type="button" onClick={onSignOut} aria-label={bn(language, 'Sign out')} title={isSidebarCollapsed ? bn(language, 'Sign out') : undefined} className="cp-btn cp-sidebar-link mt-0.5 flex min-h-[36px] w-full items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-left text-[13px] font-medium hover:bg-red-500/10 hover:text-red-500">
               <span className="cp-sidebar-mark flex h-6 w-6 shrink-0 items-center justify-center rounded-lg" aria-hidden="true">
                 <WorkspaceIcon name="signout" className="h-4 w-4" />
               </span>
-              <span className="cp-nav-label min-w-0 flex-1 truncate">Sign Out</span>
+              <span className="cp-nav-label min-w-0 flex-1 truncate">{bn(language, 'Sign Out')}</span>
             </button>
           </div>
         </aside>

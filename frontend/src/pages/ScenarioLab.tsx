@@ -18,6 +18,7 @@ import type {
   ScenarioRequestPayload,
   ScenarioResponse,
 } from '../types'
+import { bn, useAppLanguage } from '../components/LanguageContext'
 
 interface ScenarioLabPageProps {
   business: BusinessOut
@@ -51,6 +52,7 @@ export function ScenarioLabPage({
   business,
   prefill,
 }: ScenarioLabPageProps) {
+  const { language } = useAppLanguage()
   const optionsQuery = useQuery({
     queryKey: ['scenario-options'],
     queryFn: api.getScenarioOptions,
@@ -330,13 +332,13 @@ export function ScenarioLabPage({
           <div>
             <div className="cp-eyebrow-text flex items-center gap-2 text-xs font-medium">
               <span className="cp-eyebrow-line" />
-              <span className="uppercase tracking-[0.18em]">Scenario Lab</span>
+              <span className="uppercase tracking-[0.18em]">{bn(language, 'Scenario Lab')}</span>
             </div>
             <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              Scenario Lab
+              {bn(language, 'Scenario Lab')}
             </h1>
             <p className="text-sm text-slate-500">
-              Simulate changes against your live baseline without touching ledger records.
+              {bn(language, 'Simulate changes against your live baseline without touching ledger records.')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -346,7 +348,7 @@ export function ScenarioLabPage({
               disabled={compareDefaultsMutation.isPending || !options}
               className="cp-btn px-3.5 py-2 rounded-xl bg-[#0d7480]/10 text-[#0d7480] text-xs font-semibold hover:bg-[#0d7480] hover:text-white disabled:opacity-50"
             >
-              {compareDefaultsMutation.isPending ? 'Comparing...' : 'Compare defaults side-by-side'}
+              {compareDefaultsMutation.isPending ? bn(language, 'Comparing...') : bn(language, 'Compare defaults side-by-side')}
             </button>
             <div className="flex rounded-xl bg-slate-900/[0.05] p-1">
               {([7, 14, 30] as const).map((h) => (
@@ -358,7 +360,7 @@ export function ScenarioLabPage({
                     horizonDays === h ? 'bg-[#13252f] text-white' : 'text-slate-600'
                   }`}
                 >
-                  {h}d
+                  {h} {bn(language, 'days')}
                 </button>
               ))}
             </div>
@@ -369,7 +371,7 @@ export function ScenarioLabPage({
 
         {prefillNotice && (
           <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
-            {prefillNotice}
+            {bn(language, prefillNotice)}
           </div>
         )}
 
@@ -390,7 +392,7 @@ export function ScenarioLabPage({
                 key={tab.id}
                 type="button"
                 disabled={!enabled}
-                title={!enabled ? tab.emptyMsg : undefined}
+                title={!enabled ? bn(language, tab.emptyMsg) : undefined}
                 onClick={() => {
                   scenarioMutation.reset()
                   setScenarioType(tab.id)
@@ -403,8 +405,8 @@ export function ScenarioLabPage({
                     : 'glass-panel-soft text-slate-800 border-slate-900/10'
                 } disabled:opacity-45 disabled:cursor-not-allowed`}
               >
-                <p className="text-sm font-semibold">{tab.label}</p>
-                {!enabled && <p className="text-[11px] text-slate-500 mt-0.5">{tab.emptyMsg}</p>}
+                <p className="text-sm font-semibold">{bn(language, tab.label)}</p>
+                {!enabled && <p className="text-[11px] text-slate-500 mt-0.5">{bn(language, tab.emptyMsg)}</p>}
               </button>
             )
           })}
@@ -416,7 +418,7 @@ export function ScenarioLabPage({
             <>
               <label className="block text-xs">
                 <span className="font-medium text-slate-700">
-                  Collect overdue percentage: <strong className="tabular-nums">{collectPct}%</strong>
+                  Collect overdue percentage:                   <strong className="tabular-nums">{collectPct}%</strong>
                 </span>
                 <input
                   type="range"
@@ -429,16 +431,16 @@ export function ScenarioLabPage({
                 />
               </label>
               <label className="block text-xs md:col-span-2">
-                <span className="font-medium text-slate-700">Target overdue customer invoice</span>
+                <span className="font-medium text-slate-700">{bn(language, 'Target overdue customer invoice')}</span>
                 <select
                   value={selectedTxId}
                   onChange={(e) => { scenarioMutation.reset(); setSelectedTxId(e.target.value) }}
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
                 >
-                  <option value="">All overdue customer invoices</option>
+                  <option value="">{bn(language, 'All overdue customer invoices')}</option>
                   {options?.receivables.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.label}
+                      {bn(language, item.label)}
                     </option>
                   ))}
                 </select>
@@ -450,7 +452,7 @@ export function ScenarioLabPage({
             <>
               <label className="block text-xs">
                 <span className="font-medium text-slate-700">
-                  Delay by days (1–{horizonDays}d):{' '}
+                  {bn(language, 'Delay by days')} (1–{horizonDays} {bn(language, 'days')}):{' '}
                   <strong className="tabular-nums">{delayDays}d</strong>
                 </span>
                 <input
@@ -464,16 +466,16 @@ export function ScenarioLabPage({
                 />
               </label>
               <label className="block text-xs md:col-span-2">
-                <span className="font-medium text-slate-700">Target supplier payable</span>
+                <span className="font-medium text-slate-700">{bn(language, 'Target supplier payable')}</span>
                 <select
                   value={selectedTxId}
                   onChange={(e) => { scenarioMutation.reset(); setSelectedTxId(e.target.value) }}
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
                 >
-                  <option value="">Largest upcoming payable in horizon</option>
+                  <option value="">{bn(language, 'Largest upcoming payable in horizon')}</option>
                   {options?.payables.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.label}
+                      {bn(language, item.label)}
                     </option>
                   ))}
                 </select>
@@ -485,7 +487,7 @@ export function ScenarioLabPage({
             <>
               <label className="block text-xs">
                 <span className="font-medium text-slate-700">
-                  Reduce reorder by: <strong className="tabular-nums">{reorderPct}%</strong>
+                  {bn(language, 'Reduce reorder by')}: <strong className="tabular-nums">{reorderPct}%</strong>
                 </span>
                 <input
                   type="range"
@@ -498,16 +500,16 @@ export function ScenarioLabPage({
                 />
               </label>
               <label className="block text-xs md:col-span-2">
-                <span className="font-medium text-slate-700">Target planned reorder</span>
+                <span className="font-medium text-slate-700">{bn(language, 'Target planned reorder')}</span>
                 <select
                   value={selectedEventId}
                   onChange={(e) => { scenarioMutation.reset(); setSelectedEventId(e.target.value) }}
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
                 >
-                  <option value="">Default planned reorder in horizon</option>
+                  <option value="">{bn(language, 'Default planned reorder in horizon')}</option>
                   {options?.reorders.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.label}
+                      {bn(language, item.label)}
                     </option>
                   ))}
                 </select>
@@ -519,7 +521,7 @@ export function ScenarioLabPage({
             <>
               <label className="block text-xs">
                 <span className="font-medium text-slate-700">
-                  Purchase amount ({business.currency})
+                  {bn(language, 'Purchase amount')} ({business.currency})
                 </span>
                 <input
                   type="number"
@@ -531,7 +533,7 @@ export function ScenarioLabPage({
                   onChange={(e) => { setPurchaseAmount(e.target.value); scenarioMutation.reset() }}
                   className={`cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm tabular-nums ${scenarioType === 'planned_purchase' && !purchaseAmountIsValid ? 'cp-validation-invalid' : ''}`}
                 />
-                {scenarioType === 'planned_purchase' && !purchaseAmountIsValid && <span role="alert" className="mt-1 block text-[11px] text-red-700">Enter a valid purchase amount greater than zero, with up to two decimal places.</span>}
+                {scenarioType === 'planned_purchase' && !purchaseAmountIsValid && <span role="alert" className="mt-1 block text-[11px] text-red-700">{bn(language, 'Enter a valid purchase amount greater than zero, with up to two decimal places.')}</span>}
               </label>
               <label className="block text-xs">
                 <span className="font-medium text-slate-700">
@@ -547,7 +549,7 @@ export function ScenarioLabPage({
                   className={`cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm ${scenarioType === 'planned_purchase' && !purchaseDateIsValid ? 'cp-validation-invalid' : ''}`}
                   onChange={(e) => { scenarioMutation.reset(); setPurchaseDate(e.target.value) }}
                 />
-                {scenarioType === 'planned_purchase' && !purchaseDateIsValid && <span role="alert" className="mt-1 block text-[11px] text-red-700">Choose a date within the available purchase window.</span>}
+                {scenarioType === 'planned_purchase' && !purchaseDateIsValid && <span role="alert" className="mt-1 block text-[11px] text-red-700">{bn(language, 'Choose a date within the available purchase window.')}</span>}
               </label>
             </>
           )}
@@ -570,7 +572,7 @@ export function ScenarioLabPage({
           {/* Impact Cards */}
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="glass-panel rounded-2xl p-5">
-              <p className="text-xs font-medium text-slate-500">Cash impact (Simulated)</p>
+              <p className="text-xs font-medium text-slate-500">{bn(language, 'Cash impact (Simulated)')}</p>
               <p
                 className={`mt-1.5 text-xl font-semibold tabular-nums ${
                   Number(lastResult.impact.cash_impact) >= 0 ? 'text-emerald-700' : 'text-red-700'
@@ -579,17 +581,17 @@ export function ScenarioLabPage({
                 {formatSignedMoney(lastResult.impact.cash_impact, lastResult.currency)}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Lowest: {formatMoney(lastResult.simulated.lowest_cash_amount, lastResult.currency)}
+                {bn(language, 'Lowest')}: {formatMoney(lastResult.simulated.lowest_cash_amount, lastResult.currency)}
               </p>
             </div>
 
             <div className="glass-panel rounded-2xl p-5">
-              <p className="text-xs font-medium text-slate-500">Gap reduction vs. reserve</p>
+              <p className="text-xs font-medium text-slate-500">{bn(language, 'Gap reduction vs. reserve')}</p>
               <p className="mt-1.5 text-xl font-semibold tabular-nums text-[#0d7480]">
                 {formatSignedMoney(lastResult.impact.gap_reduction_vs_reserve, lastResult.currency)}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Simulated gap:{' '}
+                {bn(language, 'Simulated gap')}:{' '}
                 {formatMoney(
                   lastResult.simulated.estimated_cash_gap_vs_reserve,
                   lastResult.currency,
@@ -598,7 +600,7 @@ export function ScenarioLabPage({
             </div>
 
             <div className="glass-panel rounded-2xl p-5">
-              <p className="text-xs font-medium text-slate-500">Breach days change</p>
+              <p className="text-xs font-medium text-slate-500">{bn(language, 'Breach days change')}</p>
               <p
                 className={`mt-1.5 text-xl font-semibold tabular-nums ${
                   lastResult.impact.breach_days_change <= 0 ? 'text-emerald-700' : 'text-red-700'
@@ -607,7 +609,7 @@ export function ScenarioLabPage({
                 {lastResult.impact.breach_days_change > 0
                   ? `+${lastResult.impact.breach_days_change}`
                   : lastResult.impact.breach_days_change}{' '}
-                days
+                {bn(language, 'days')}
               </p>
               {lastResult.impact.affordable_above_reserve !== null && (
                 <p
@@ -618,20 +620,20 @@ export function ScenarioLabPage({
                   }`}
                 >
                   {lastResult.impact.affordable_above_reserve
-                    ? 'Affordable (stays above reserve)'
-                    : 'Not affordable (breaches reserve)'}
+                    ? bn(language, 'Affordable (stays above reserve)')
+                    : bn(language, 'Not affordable (breaches reserve)')}
                 </p>
               )}
             </div>
 
             <div className="glass-panel rounded-2xl p-5">
               <p className="text-xs font-medium text-slate-500">
-                Trapped internal capital (Context only)
+                {bn(language, 'Trapped internal capital (Context only)')}
               </p>
               <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900">
                 {formatMoney(lastResult.impact.trapped_internal_capital, lastResult.currency)}
               </p>
-              <p className="mt-1 text-[11px] text-slate-500">Unchanged by scenario</p>
+              <p className="mt-1 text-[11px] text-slate-500">{bn(language, 'Unchanged by scenario')}</p>
             </div>
           </section>
 
@@ -640,7 +642,7 @@ export function ScenarioLabPage({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">
-                  Baseline vs. Simulated Closing Cash ({horizonDays}d)
+                  {bn(language, 'Baseline vs. Simulated Closing Cash')} ({horizonDays} {bn(language, 'days')})
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">{lastResult.impact.assumption_note}</p>
                 {lastResult.impact.affordability_note && (
@@ -652,7 +654,7 @@ export function ScenarioLabPage({
               <div className="flex items-center gap-2">
                 {lastResult.impact.moved_beyond_horizon && (
                   <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-800 border border-amber-500/30">
-                    Payment moves outside this period
+                    {bn(language, 'Payment moves outside this period')}
                   </span>
                 )}
                 <button
@@ -660,7 +662,7 @@ export function ScenarioLabPage({
                   onClick={handlePinCurrent}
                   className="cp-btn px-3 py-1.5 rounded-xl glass-panel-soft text-xs font-medium text-[#0d7480] hover:bg-white"
                 >
-                  Pin to compare ({activePinned.length}/3)
+                  {bn(language, 'Pin to compare')} ({activePinned.length}/3)
                 </button>
                 {pinned.length > 0 && (
                   <button
@@ -668,7 +670,7 @@ export function ScenarioLabPage({
                     onClick={() => setPinned([])}
                     className="cp-btn px-2.5 py-1.5 rounded-xl text-xs text-slate-500 hover:bg-slate-100"
                   >
-                    Clear pins
+                    {bn(language, 'Clear pins')}
                   </button>
                 )}
               </div>
@@ -720,13 +722,13 @@ export function ScenarioLabPage({
                     y={Number(lastResult.baseline.min_cash_reserve)}
                     stroke="#FB7185"
                     strokeDasharray="5 5"
-                    label={{ value: 'Min Reserve', fill: '#FDA4AF', fontSize: 11 }}
+                    label={{ value: bn(language, 'Min Reserve'), fill: '#FDA4AF', fontSize: 11 }}
                   />
                   <ReferenceLine y={0} stroke="rgba(154, 184, 172, 0.35)" />
                   <Area
                     type="monotone"
                     dataKey="baseline"
-                    name="Baseline"
+                    name={bn(language, 'Baseline')}
                     legendType="none"
                     stroke="none"
                     fill="url(#scenarioBaselineFill)"
@@ -737,7 +739,7 @@ export function ScenarioLabPage({
                   <Area
                     type="monotone"
                     dataKey="simulated"
-                    name="Simulated (Active)"
+                    name={bn(language, 'Simulated (Active)')}
                     legendType="none"
                     stroke="none"
                     fill="url(#scenarioSimulatedFill)"
@@ -776,7 +778,7 @@ export function ScenarioLabPage({
                       key={pin.key}
                       type="monotone"
                       dataKey={`pin_${idx}`}
-                      name={`Simulated: ${pin.label}`}
+                      name={`${bn(language, 'Simulated')}: ${bn(language, pin.label)}`}
                       stroke={pin.color}
                       strokeWidth={2}
                       dot={false}
@@ -802,18 +804,18 @@ export function ScenarioLabPage({
           {activePinned.length > 0 && (
             <section className="glass-panel rounded-3xl p-6">
               <h3 className="text-base font-semibold text-slate-900">
-                Side-by-Side Pinned Comparison ({horizonDays}d)
+                {bn(language, 'Side-by-Side Pinned Comparison')} ({horizonDays} {bn(language, 'days')})
               </h3>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-slate-900/10 text-xs uppercase text-slate-500">
                     <tr>
-                      <th className="py-2 pr-4">Scenario (Simulated)</th>
-                      <th className="py-2 pr-4 text-right">Lowest Cash</th>
-                      <th className="py-2 pr-4 text-right">Cash Impact</th>
-                      <th className="py-2 pr-4 text-right">Gap vs. Reserve</th>
-                      <th className="py-2 pr-4 text-right">Breach Days Δ</th>
-                      <th className="py-2">Assumption</th>
+                      <th className="py-2 pr-4">{bn(language, 'Scenario (Simulated)')}</th>
+                      <th className="py-2 pr-4 text-right">{bn(language, 'Lowest Cash')}</th>
+                      <th className="py-2 pr-4 text-right">{bn(language, 'Cash Impact')}</th>
+                      <th className="py-2 pr-4 text-right">{bn(language, 'Gap vs. Reserve')}</th>
+                      <th className="py-2 pr-4 text-right">{bn(language, 'Breach Days Δ')}</th>
+                      <th className="py-2">{bn(language, 'Assumption')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-900/8">
@@ -824,7 +826,7 @@ export function ScenarioLabPage({
                             className="h-2.5 w-2.5 rounded-full inline-block"
                             style={{ backgroundColor: pin.color }}
                           />
-                          {pin.label}
+                          {bn(language, pin.label)}
                         </td>
                         <td className="py-2.5 pr-4 text-right tabular-nums">
                           {formatMoney(pin.response.simulated.lowest_cash_amount, lastResult.currency)}

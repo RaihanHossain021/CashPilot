@@ -270,10 +270,10 @@ export const api = {
       body: JSON.stringify(payload),
     })
   },
-  askAdvisor(question: string): Promise<AdvisorAskResponse> {
+  askAdvisor(question: string, language: 'en' | 'bn' = 'en'): Promise<AdvisorAskResponse> {
     return request<AdvisorAskResponse>('/api/v1/advisor/ask', {
       method: 'POST',
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, language }),
     })
   },
   getAdvisorHistory(): Promise<AdvisorLogOut[]> {

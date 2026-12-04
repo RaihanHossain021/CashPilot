@@ -542,6 +542,7 @@ class RecommendationsResponse(BaseModel):
 
 class AdvisorAskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
+    language: Literal["en", "bn"] = "en"
 
     @field_validator("question")
     @classmethod

@@ -13,6 +13,7 @@ const DECK_GRADIENTS = {
 }
 import type { ProductOut, ProductUpdatePayload } from '../types'
 import { normalizeText, REQUIRED_TEXT_PATTERN, REQUIRED_TEXT_TITLE } from '../validation'
+import { bn, useAppLanguage } from '../components/LanguageContext'
 
 type StatusFilter = 'all' | 'low' | 'slow' | 'healthy'
 
@@ -75,6 +76,7 @@ function getTodayIso(): string {
 }
 
 export function InventoryPage() {
+  const { language } = useAppLanguage()
   const queryClient = useQueryClient()
   const [isDark, setIsDark] = useState(() =>
     document.documentElement.classList.contains('cp-dark-theme'),
@@ -220,28 +222,36 @@ export function InventoryPage() {
     {
       chip: 'Idle',
       value: formatWholeMoney(inv?.slow_stock_value_flagged ?? '0', currency),
-      caption: `Slow-Moving Stock · ${Number(inv?.slow_stock_pct_of_inventory ?? 0).toFixed(1)}%`,
+      caption: language === 'bn'
+        ? `ধীরগতিতে বিক্রি হওয়া পণ্য · ${Number(inv?.slow_stock_pct_of_inventory ?? 0).toFixed(1)}%`
+        : `Slow-Moving Stock · ${Number(inv?.slow_stock_pct_of_inventory ?? 0).toFixed(1)}%`,
       gradient: DECK_GRADIENTS.amber,
       tone: 'light',
     },
     {
       chip: 'Alerts',
       value: String(lowCount),
-      caption: lowCount === 1 ? 'Item below reorder level' : 'Items below reorder level',
+      caption: language === 'bn'
+        ? `পুনঃক্রয় সীমার নিচে পণ্যের সংখ্যা: ${lowCount}`
+        : lowCount === 1 ? 'Item below reorder level' : 'Items below reorder level',
       gradient: DECK_GRADIENTS.sage,
       tone: 'dark',
     },
     {
       chip: 'Window',
       value: `${inv?.velocity_window_days ?? 14}d`,
-      caption: `Velocity · slow at ≥ ${inv?.slow_stock_days_threshold ?? 45}d`,
+      caption: language === 'bn'
+        ? `বিক্রির গতি · ${inv?.slow_stock_days_threshold ?? 45} দিনের বেশি হলে ধীর`
+        : `Velocity · slow at ≥ ${inv?.slow_stock_days_threshold ?? 45}d`,
       gradient: DECK_GRADIENTS.indigo,
       tone: 'light',
     },
     {
       chip: 'Units',
       value: formatQty(String(totalUnits)),
-      caption: `On hand across ${items.length} SKUs`,
+      caption: language === 'bn'
+        ? `${items.length}টি পণ্যের মোট মজুত`
+        : `On hand across ${items.length} SKUs`,
       gradient: DECK_GRADIENTS.periwinkle,
       tone: 'dark',
     },
@@ -287,11 +297,11 @@ export function InventoryPage() {
         <div>
           <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
             <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
-            <span className="uppercase tracking-[0.18em]">Inventory</span>
+            <span className="uppercase tracking-[0.18em]">{bn(language, 'Inventory')}</span>
           </div>
-          <h1 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight">Stock overview</h1>
+          <h1 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight">{bn(language, 'Stock overview')}</h1>
           <p style={{ color: t.muted }} className="mt-2 max-w-lg text-sm leading-relaxed">
-            Stock valuation, sales velocity, days of stock, and capital tied up in slow items.
+            {bn(language, 'Stock valuation, sales velocity, days of stock, and capital tied up in slow items.')}
           </p>
         </div>
 
@@ -301,7 +311,7 @@ export function InventoryPage() {
               style={{ borderColor: t.border, backgroundColor: t.card, color: t.muted }}
               className="rounded-full border px-4 py-2 text-xs font-medium"
             >
-              As of {inv.as_of}
+              {bn(language, 'As of date')} {inv.as_of}
             </span>
           )}
           <button
@@ -316,7 +326,7 @@ export function InventoryPage() {
             className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90"
           >
             <ActionIcon name="plus" />
-            New product
+            {bn(language, 'New product')}
           </button>
         </div>
       </header>
@@ -334,7 +344,7 @@ export function InventoryPage() {
             style={{ color: t.muted }}
             className="text-xs font-medium hover:opacity-100"
           >
-            Dismiss
+            {bn(language, 'Dismiss')}
           </button>
         </div>
       )}
@@ -353,12 +363,12 @@ export function InventoryPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold tracking-tight">
-                {formTab === 'product' ? 'Add product' : 'Add Starting Stock'}
+                {bn(language, formTab === 'product' ? 'Add product' : 'Add Starting Stock')}
               </h2>
               <p style={{ color: t.muted }} className="mt-1 text-xs">
                 {formTab === 'product'
-                  ? 'Set your selling price.'
-                  : 'Enter stock & supplier cost.'}
+                  ? bn(language, 'Set your selling price.')
+                  : bn(language, 'Enter stock & supplier cost.')}
               </p>
             </div>
 
@@ -381,7 +391,7 @@ export function InventoryPage() {
                   }
                   className="rounded-full px-4 py-1.5 text-xs font-semibold transition-colors"
                 >
-                  {tab === 'product' ? 'Product' : 'Stock'}
+                  {bn(language, tab === 'product' ? 'Product' : 'Stock')}
                 </button>
               ))}
             </div>
@@ -401,14 +411,14 @@ export function InventoryPage() {
             >
               <label className="block sm:col-span-4">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
-                  Product name
+                  {bn(language, 'Product name')}
                 </span>
                 <input
                   type="text"
                   required
                   pattern={REQUIRED_TEXT_PATTERN}
-                  title={REQUIRED_TEXT_TITLE}
-                  placeholder="Product name"
+                  title={bn(language, REQUIRED_TEXT_TITLE)}
+                  placeholder={bn(language, 'Product name')}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   style={inputStyle}
@@ -418,14 +428,14 @@ export function InventoryPage() {
 
               <label className="block sm:col-span-2">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
-                  SKU
+                  {bn(language, 'SKU')}
                 </span>
                 <input
                   type="text"
                   required
                   pattern={REQUIRED_TEXT_PATTERN}
-                  title={REQUIRED_TEXT_TITLE}
-                  placeholder="SKU"
+                  title={bn(language, REQUIRED_TEXT_TITLE)}
+                  placeholder={bn(language, 'SKU')}
                   value={sku}
                   onChange={(e) => setSku(e.target.value)}
                   style={inputStyle}
@@ -435,30 +445,30 @@ export function InventoryPage() {
 
               <label className="block sm:col-span-2">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
-                  Category
+                  {bn(language, 'Category')}
                 </span>
                 <select
-                  aria-label="Product category"
+                  aria-label={bn(language, 'Product category')}
                   value={kind}
                   onChange={(e) => setKind(e.target.value as 'goods' | 'service')}
                   style={inputStyle}
                   className="w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none"
                 >
-                  <option value="goods">Goods</option>
-                  <option value="service">Service</option>
+                  <option value="goods">{bn(language, 'Goods')}</option>
+                  <option value="service">{bn(language, 'Service')}</option>
                 </select>
               </label>
 
               <label className="block sm:col-span-2">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
-                  Unit type (e.g., pcs, kg)
+                  {bn(language, 'Unit type (e.g., pcs, kg)')}
                 </span>
                 <input
                   type="text"
                   required
                   pattern={REQUIRED_TEXT_PATTERN}
-                  title={REQUIRED_TEXT_TITLE}
-                  placeholder="Unit type (e.g., pcs, kg)"
+                  title={bn(language, REQUIRED_TEXT_TITLE)}
+                  placeholder={bn(language, 'Unit type (e.g., pcs, kg)')}
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   style={inputStyle}
@@ -468,14 +478,14 @@ export function InventoryPage() {
 
               <label className="block sm:col-span-2">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
-                  Low-Stock Alert Limit
+                  {bn(language, 'Low-Stock Alert Limit')}
                 </span>
                 <input
                   type="number"
                   required
                   min="0"
                   step="1"
-                  placeholder="Low-Stock Alert Limit"
+                  placeholder={bn(language, 'Low-Stock Alert Limit')}
                   value={reorderLevel}
                   onChange={(e) => setReorderLevel(e.target.value)}
                   style={inputStyle}
@@ -485,14 +495,14 @@ export function InventoryPage() {
 
               <label className="block sm:col-span-3">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
-                  Customer selling price
+                  {bn(language, 'Customer selling price')}
                 </span>
                 <input
                   type="number"
                   required
                   min="0"
                   step="0.01"
-                  placeholder="Customer selling price"
+                  placeholder={bn(language, 'Customer selling price')}
                   value={salePrice}
                   onChange={(e) => setSalePrice(e.target.value)}
                   style={inputStyle}
@@ -502,14 +512,14 @@ export function InventoryPage() {
 
               <label className="block sm:col-span-3">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
-                  Default supplier cost
+                  {bn(language, 'Default supplier cost')}
                 </span>
                 <input
                   type="number"
                   required
                   min="0"
                   step="0.01"
-                  placeholder="Default supplier cost"
+                  placeholder={bn(language, 'Default supplier cost')}
                   value={avgCost}
                   onChange={(e) => setAvgCost(e.target.value)}
                   style={inputStyle}
@@ -520,8 +530,8 @@ export function InventoryPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 sm:col-span-6">
                 <p style={{ color: t.muted }} className="text-xs">
                   {salePrice && avgCost && Number(salePrice) > 0
-                    ? `Estimated margin: ${(((Number(salePrice) - Number(avgCost)) / Number(salePrice)) * 100).toFixed(1)}%`
-                    : 'Margin is calculated from selling price and cost.'}
+                    ? `${bn(language, 'Estimated margin')}: ${(((Number(salePrice) - Number(avgCost)) / Number(salePrice)) * 100).toFixed(1)}%`
+                    : bn(language, 'Margin is calculated from selling price and cost.')}
                 </p>
                 <button
                   type="submit"
@@ -529,7 +539,7 @@ export function InventoryPage() {
                   style={{ backgroundColor: t.accent, color: t.accentInk }}
                   className="rounded-full px-5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
                 >
-                  {createProductMutation.isPending ? 'Adding...' : 'Add product'}
+                  {createProductMutation.isPending ? bn(language, 'Adding...') : bn(language, 'Add product')}
                 </button>
               </div>
 
@@ -550,7 +560,7 @@ export function InventoryPage() {
             >
               <label className="block sm:col-span-2">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
-                  Product
+                  {bn(language, 'Product')}
                 </span>
                 <select
                   required
@@ -559,7 +569,7 @@ export function InventoryPage() {
                   style={inputStyle}
                   className="w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none"
                 >
-                  <option value="">Select product...</option>
+                  <option value="">{bn(language, 'Select product...')}</option>
                   {trackedProducts.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} ({p.sku})
@@ -570,14 +580,14 @@ export function InventoryPage() {
 
               <label className="block">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
-                  Quantity on hand
+                  {bn(language, 'Quantity on hand')}
                 </span>
                 <input
                   type="number"
                   required
                   min="0.0001"
                   step="any"
-                  placeholder="Quantity on hand"
+                  placeholder={bn(language, 'Quantity on hand')}
                   value={openingQty}
                   onChange={(e) => setOpeningQty(e.target.value)}
                   style={inputStyle}
@@ -587,14 +597,14 @@ export function InventoryPage() {
 
               <label className="block">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
-                  Supplier purchase cost (per unit)
+                  {bn(language, 'Supplier purchase cost (per unit)')}
                 </span>
                 <input
                   type="number"
                   required
                   min="0"
                   step="0.01"
-                  placeholder="Supplier purchase cost (per unit)"
+                  placeholder={bn(language, 'Supplier purchase cost (per unit)')}
                   value={openingCost}
                   onChange={(e) => setOpeningCost(e.target.value)}
                   style={inputStyle}
@@ -605,8 +615,8 @@ export function InventoryPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 sm:col-span-2">
                 <p style={{ color: t.muted }} className="text-xs" role="status">
                   {openingQty && openingCost
-                    ? `Adds ${formatMoney(Number(openingQty) * Number(openingCost), currency)} to stock value`
-                    : 'Costs blend into the weighted average.'}
+                    ? `${bn(language, 'Adds')} ${formatMoney(Number(openingQty) * Number(openingCost), currency)} ${bn(language, 'to stock value')}`
+                    : bn(language, 'Costs blend into the weighted average.')}
                 </p>
                 <button
                   type="submit"
@@ -614,7 +624,7 @@ export function InventoryPage() {
                   style={{ backgroundColor: t.accent, color: t.accentInk }}
                   className="rounded-full px-5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
                 >
-                  {openingStockMutation.isPending ? 'Saving...' : 'Add to Inventory'}
+                  {openingStockMutation.isPending ? bn(language, 'Saving...') : bn(language, 'Add to Inventory')}
                 </button>
               </div>
 
@@ -638,9 +648,9 @@ export function InventoryPage() {
           className="flex flex-col gap-4 border-b p-6 lg:flex-row lg:items-center lg:justify-between"
         >
           <div>
-            <h2 className="text-lg font-bold tracking-tight">Products</h2>
+            <h2 className="text-lg font-bold tracking-tight">{bn(language, 'Products')}</h2>
             <p style={{ color: t.muted }} className="mt-0.5 text-xs">
-              {visibleRows.length} of {items.length} tracked items
+              {visibleRows.length} / {items.length} {bn(language, 'tracked items')}
             </p>
           </div>
 
@@ -668,7 +678,7 @@ export function InventoryPage() {
                     }
                     className="rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors"
                   >
-                    {label}
+                    {bn(language, label)}
                   </button>
                 )
               })}
@@ -685,7 +695,7 @@ export function InventoryPage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter products..."
+                placeholder={bn(language, 'Filter products...')}
                 style={inputStyle}
                 className="w-full sm:w-52 rounded-full border py-1.5 pl-9 pr-4 text-xs focus:outline-none"
               />
@@ -700,14 +710,14 @@ export function InventoryPage() {
               className="border-b text-[11px] font-semibold uppercase tracking-wider"
             >
               <tr>
-                <th className="px-6 py-3">Product / SKU</th>
-                <th className="px-4 py-3 text-right">Qty on hand</th>
-                <th className="px-4 py-3 text-right">Avg. supplier cost</th>
-                <th className="px-4 py-3 text-right">Total value</th>
-                <th className="px-4 py-3 text-right">Avg. daily sales</th>
-                <th className="px-4 py-3 text-right">Est. days left</th>
-                <th className="px-4 py-3 text-right">Status</th>
-                <th className="px-6 py-3 text-right">Actions</th>
+                <th className="px-6 py-3">{bn(language, 'Product / SKU')}</th>
+                <th className="px-4 py-3 text-right">{bn(language, 'Qty on hand')}</th>
+                <th className="px-4 py-3 text-right">{bn(language, 'Avg. supplier cost')}</th>
+                <th className="px-4 py-3 text-right">{bn(language, 'Total value')}</th>
+                <th className="px-4 py-3 text-right">{bn(language, 'Avg. daily sales')}</th>
+                <th className="px-4 py-3 text-right">{bn(language, 'Est. days left')}</th>
+                <th className="px-4 py-3 text-right">{bn(language, 'Status')}</th>
+                <th className="px-6 py-3 text-right">{bn(language, 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y" style={{ borderColor: t.border }}>
@@ -738,22 +748,22 @@ export function InventoryPage() {
                       {formatQty(item.daily_velocity)}/d
                     </td>
                     <td className="px-4 py-3.5 text-right tabular-nums">
-                      {item.days_of_stock ? `${formatQty(item.days_of_stock)}d` : 'No sales'}
+                      {item.days_of_stock ? `${formatQty(item.days_of_stock)} ${bn(language, 'days')}` : bn(language, 'No sales')}
                     </td>
                     <td className="px-4 py-3.5 text-right space-x-1">
                       {item.slow_stock && (
                         <span className="inline-block rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300">
-                          Slow capital
+                          {bn(language, 'Slow capital')}
                         </span>
                       )}
                       {item.low_stock && (
                         <span className="inline-block rounded-full border border-red-500/35 bg-red-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-300">
-                          Low stock
+                          {bn(language, 'Low stock')}
                         </span>
                       )}
                       {!item.slow_stock && !item.low_stock && (
                         <span className="inline-block rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                          Healthy
+                          {bn(language, 'Healthy')}
                         </span>
                       )}
                     </td>
@@ -779,10 +789,10 @@ export function InventoryPage() {
                             }}
                             style={{ color: t.accent }}
                             className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium hover:opacity-80"
-                            aria-label={`Edit ${item.name}`}
+                            aria-label={`${bn(language, 'Edit')} ${item.name}`}
                           >
                             <ActionIcon name="edit" />
-                            <span>Edit</span>
+                            <span>{bn(language, 'Edit')}</span>
                           </button>
                           <button
                             type="button"
@@ -791,10 +801,10 @@ export function InventoryPage() {
                               deleteProductMutation.reset()
                             }}
                             className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-500 hover:bg-red-500/10"
-                            aria-label={`Delete ${item.name}`}
+                            aria-label={`${bn(language, 'Delete')} ${item.name}`}
                           >
                             <ActionIcon name="delete" />
-                            <span>Delete</span>
+                            <span>{bn(language, 'Delete')}</span>
                           </button>
                         </div>
                       ) : (
@@ -810,8 +820,8 @@ export function InventoryPage() {
                 <tr>
                   <td colSpan={8} style={{ color: t.muted }} className="py-10 text-center text-sm">
                     {items.length === 0
-                      ? 'No tracked products yet. Add a product above to get started.'
-                      : 'No products match your filter.'}
+                      ? bn(language, 'No tracked products yet. Add a product above to get started.')
+                      : bn(language, 'No products match your filter.')}
                   </td>
                 </tr>
               )}
@@ -825,7 +835,7 @@ export function InventoryPage() {
             className="flex flex-wrap items-center gap-2 border-t px-6 py-3 text-xs"
           >
             <span style={{ color: t.muted }} className="font-medium">
-              Services (not stock-tracked):
+              {bn(language, 'Services (not stock-tracked):')}
             </span>
             {untrackedProducts.map((s) => (
               <span
@@ -851,7 +861,7 @@ export function InventoryPage() {
               style={{ backgroundColor: t.card, borderColor: t.border, color: t.ink }}
               className="w-full max-w-lg rounded-3xl border p-6 shadow-2xl"
             >
-              <h2 className="text-lg font-bold">Edit {editingProduct.name}</h2>
+              <h2 className="text-lg font-bold">{bn(language, 'Edit product')}: {editingProduct.name}</h2>
               <form
                 className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"
                 onSubmit={(e) => {
@@ -864,7 +874,7 @@ export function InventoryPage() {
               >
                 <label className="block sm:col-span-2 text-xs">
                   <span style={{ color: t.muted }} className="block mb-1 font-medium">
-                    Product name
+                    {bn(language, 'Product name')}
                   </span>
                   <input
                     type="text"
@@ -877,7 +887,7 @@ export function InventoryPage() {
                 </label>
                 <label className="block text-xs">
                   <span style={{ color: t.muted }} className="block mb-1 font-medium">
-                    SKU
+                    {bn(language, 'SKU')}
                   </span>
                   <input
                     type="text"
@@ -890,7 +900,7 @@ export function InventoryPage() {
                 </label>
                 <label className="block text-xs">
                   <span style={{ color: t.muted }} className="block mb-1 font-medium">
-                    Unit type
+                    {bn(language, 'Unit type')}
                   </span>
                   <input
                     type="text"
@@ -903,7 +913,7 @@ export function InventoryPage() {
                 </label>
                 <label className="block text-xs">
                   <span style={{ color: t.muted }} className="block mb-1 font-medium">
-                    Customer selling price
+                    {bn(language, 'Customer selling price')}
                   </span>
                   <input
                     type="number"
@@ -918,7 +928,7 @@ export function InventoryPage() {
                 </label>
                 <label className="block text-xs">
                   <span style={{ color: t.muted }} className="block mb-1 font-medium">
-                    Low-Stock Alert Limit
+                    {bn(language, 'Low-Stock Alert Limit')}
                   </span>
                   <input
                     type="number"
@@ -946,7 +956,7 @@ export function InventoryPage() {
                     style={{ borderColor: t.border, color: t.muted }}
                     className="rounded-full border px-4 py-2 text-xs font-medium"
                   >
-                    Cancel
+                    {bn(language, 'Cancel')}
                   </button>
                   <button
                     type="submit"
@@ -954,7 +964,7 @@ export function InventoryPage() {
                     style={{ backgroundColor: t.accent, color: t.accentInk }}
                     className="rounded-full px-5 py-2 text-xs font-semibold"
                   >
-                    {editProductMutation.isPending ? 'Saving...' : 'Save changes'}
+                    {editProductMutation.isPending ? bn(language, 'Saving...') : bn(language, 'Save changes')}
                   </button>
                 </div>
               </form>
@@ -973,10 +983,9 @@ export function InventoryPage() {
               style={{ backgroundColor: t.card, borderColor: t.border, color: t.ink }}
               className="w-full max-w-md rounded-3xl border p-6 shadow-2xl"
             >
-              <h2 className="text-lg font-bold">Delete {deletingProduct.name}?</h2>
+              <h2 className="text-lg font-bold">{bn(language, 'Delete product')}: {deletingProduct.name}?</h2>
               <p style={{ color: t.muted }} className="mt-2 text-xs leading-relaxed">
-                This removes the product from your catalog. Products linked to existing ledger
-                transactions cannot be deleted.
+                {bn(language, 'This removes the product from your catalog. Products linked to existing ledger transactions cannot be deleted.')}
               </p>
               {deleteProductMutation.isError && (
                 <p className="mt-3 text-xs text-red-500">{deleteProductMutation.error.message}</p>
@@ -988,7 +997,7 @@ export function InventoryPage() {
                   style={{ borderColor: t.border, color: t.muted }}
                   className="rounded-full border px-4 py-2 text-xs font-medium"
                 >
-                  Cancel
+                  {bn(language, 'Cancel')}
                 </button>
                 <button
                   type="button"
@@ -996,7 +1005,7 @@ export function InventoryPage() {
                   onClick={() => deleteProductMutation.mutate(deletingProduct)}
                   className="rounded-full bg-red-600 px-5 py-2 text-xs font-semibold text-white hover:bg-red-700"
                 >
-                  {deleteProductMutation.isPending ? 'Deleting...' : 'Delete'}
+                  {deleteProductMutation.isPending ? bn(language, 'Deleting...') : bn(language, 'Delete')}
                 </button>
               </div>
             </section>

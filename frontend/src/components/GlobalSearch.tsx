@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, formatMoney } from '../api'
 import type { BusinessOut } from '../types'
+import { bn, useAppLanguage } from './LanguageContext'
 
 interface GlobalSearchProps {
   business: BusinessOut
@@ -62,6 +63,7 @@ function categoryIcon(category: string): 'page' | 'money' | 'person' | 'product'
 }
 
 export function GlobalSearch({ business }: GlobalSearchProps) {
+  const { language } = useAppLanguage()
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
@@ -116,7 +118,9 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
 
   const results = useMemo(() => {
     const normalized = query.trim()
-    const pages = PAGE_RESULTS.filter((item) => isMatch(normalized, `${item.label} ${item.detail}`))
+    const pages = PAGE_RESULTS.filter((item) =>
+      isMatch(normalized, `${item.label} ${item.detail} ${bn(language, item.label)} ${bn(language, item.detail)}`),
+    )
     const productNames = new Map((productsQuery.data ?? []).map((product) => [product.id, `${product.name} ${product.sku}`]))
     const transactions = (transactionsQuery.data ?? [])
       .filter((item) => {
@@ -162,10 +166,12 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
       .filter((log) => isMatch(normalized, `${log.question} ${log.answer} ${log.created_at}`))
       .slice(0, 4)
       .map((log) => ({ category: 'Advisor history', label: log.question, detail: log.created_at.slice(0, 10), href: '#/advisor' }))
-    const actions = QUICK_ACTIONS.filter((item) => isMatch(normalized, `${item.label} ${item.detail}`))
+    const actions = QUICK_ACTIONS.filter((item) =>
+      isMatch(normalized, `${item.label} ${item.detail} ${bn(language, item.label)} ${bn(language, item.detail)}`),
+    )
     if (!normalized) return [...pages, ...actions]
     return [...pages, ...transactions, ...customers, ...suppliers, ...businessResult, ...products, ...advisorHistory, ...actions]
-  }, [query, transactionsQuery.data, customersQuery.data, suppliersQuery.data, productsQuery.data, inventoryQuery.data, advisorHistoryQuery.data, business])
+  }, [query, language, transactionsQuery.data, customersQuery.data, suppliersQuery.data, productsQuery.data, inventoryQuery.data, advisorHistoryQuery.data, business])
 
   useEffect(() => {
     resultRefs.current[activeIndex]?.scrollIntoView({ block: 'nearest' })
@@ -201,8 +207,8 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
           onFocus={() => setIsOpen(true)}
           onClick={() => setIsOpen(true)}
           onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); setIsOpen(true) }}
-          placeholder="Search anything..."
-          aria-label="Search CashPilot records and pages"
+          placeholder={bn(language, 'Search anything...')}
+          aria-label={bn(language, 'Search CashPilot records and pages')}
           style={{ background: 'transparent', border: 'none', boxShadow: 'none', outline: 'none' }}
           aria-expanded={Boolean(isOpen && query.trim())}
           aria-controls="cp-search-results"
@@ -223,11 +229,11 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
             }
           }}
         />
-        {query && <button type="button" className="cp-search-clear" onClick={() => { setQuery(''); setActiveIndex(0); triggerRef.current?.focus() }} aria-label="Clear search">×</button>}
+        {query && <button type="button" className="cp-search-clear" onClick={() => { setQuery(''); setActiveIndex(0); triggerRef.current?.focus() }} aria-label={bn(language, 'Clear search')}>×</button>}
         <button
           type="button"
           className="cp-btn cp-global-search-mobile"
-          aria-label="Search CashPilot"
+          aria-label={bn(language, 'Search CashPilot')}
           onClick={() => { setIsOpen(true); window.requestAnimationFrame(() => triggerRef.current?.focus()) }}
         >
           <SearchGlyph />
@@ -235,16 +241,16 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
       </div>
 
       {isOpen && query.trim() && (
-        <section className="cp-search-dropdown" aria-label="Search results">
-          <div id="cp-search-results" className="cp-search-results" role="listbox" aria-label="Search results">
-            {isRecordsLoading && <p className="cp-search-status">Loading your workspace records…</p>}
-            {hasRecordError && <p className="cp-search-status">Some workspace records could not be loaded. Available pages and results are still searchable.</p>}
+        <section className="cp-search-dropdown" aria-label={bn(language, 'Search results')}>
+          <div id="cp-search-results" className="cp-search-results" role="listbox" aria-label={bn(language, 'Search results')}>
+            {isRecordsLoading && <p className="cp-search-status">{bn(language, 'Loading your workspace records…')}</p>}
+            {hasRecordError && <p className="cp-search-status">{bn(language, 'Some workspace records could not be loaded. Available pages and results are still searchable.')}</p>}
             {groupedResults.map(([category, items]) => {
               const startIndex = resultOffset
               resultOffset += items.length
               return (
                 <div className="cp-search-group" key={category} role="group" aria-labelledby={`cp-search-group-${category.replaceAll(' ', '-')}`}>
-                  <h3 id={`cp-search-group-${category.replaceAll(' ', '-')}`}>{category}</h3>
+                  <h3 id={`cp-search-group-${category.replaceAll(' ', '-')}`}>{bn(language, category)}</h3>
                   {items.map((result, itemIndex) => {
                     const flatIndex = startIndex + itemIndex
                     return (
@@ -260,7 +266,7 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
                         onClick={() => selectResult(result)}
                       >
                         <span className="cp-search-result-icon"><SearchGlyph kind={categoryIcon(category)} /></span>
-                        <span className="cp-search-result-copy"><span>{result.label}</span><small>{result.detail}</small></span>
+                        <span className="cp-search-result-copy"><span>{bn(language, result.label)}</span><small>{bn(language, result.detail)}</small></span>
                       </button>
                     )
                   })}
@@ -268,7 +274,7 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
               )
             })}
             {!isRecordsLoading && results.length === 0 && (
-              <p className="cp-search-status">No matching pages or records. Try another name, date, SKU, or transaction type.</p>
+              <p className="cp-search-status">{bn(language, 'No matching pages or records. Try another name, date, SKU, or transaction type.')}</p>
             )}
           </div>
         </section>

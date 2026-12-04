@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { ApiError, api, setStoredToken } from '../api'
 import { CursorSpotlight } from '../components/CursorSpotlight'
 import { RevealOnScroll } from '../components/RevealOnScroll'
+import { bn, useAppLanguage } from '../components/LanguageContext'
 import type { BusinessOut, UserOut } from '../types'
 import {
   normalizeEmail,
@@ -59,6 +60,7 @@ export function AuthPage({
   onBusinessCreated,
   onSignOut,
 }: AuthPageProps) {
+  const { language, toggleLanguage } = useAppLanguage()
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -151,21 +153,26 @@ export function AuthPage({
           <div data-reveal className="glass-panel cp-enter w-full max-w-lg rounded-3xl p-7 sm:p-8">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-[#0d7480]">
-                Step 2 of 2 · Business Profile
+                {bn(language, 'Step 2 of 2 · Business Profile')}
               </span>
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="cp-btn text-xs font-medium text-slate-500 hover:text-slate-900"
-              >
-                Sign out
-              </button>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={toggleLanguage} aria-label={bn(language, language === 'en' ? 'Switch language to Bangla' : 'Switch language to English')} className="cp-btn rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold">
+                  {language === 'en' ? 'বাংলা' : 'English'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="cp-btn text-xs font-medium text-slate-500 hover:text-slate-900"
+                >
+                  {bn(language, 'Sign out')}
+                </button>
+              </div>
             </div>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
-              Set up your business ledger
+              {bn(language, 'Set up your business ledger')}
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Tell CashPilot your currency and safety reserve so forecasts flag cash gaps accurately.
+              {bn(language, 'Tell CashPilot your currency and safety reserve so forecasts flag cash gaps accurately.')}
             </p>
 
             <form
@@ -177,13 +184,13 @@ export function AuthPage({
               }}
             >
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">Business name</span>
+                <span className="font-medium text-slate-700">{bn(language, 'Business name')}</span>
                 <input
                   type="text"
                   required
                   pattern={REQUIRED_TEXT_PATTERN}
-                  title={REQUIRED_TEXT_TITLE}
-                  placeholder="e.g. Green Valley Grocery"
+                  title={bn(language, REQUIRED_TEXT_TITLE)}
+                  placeholder={bn(language, 'e.g. Green Valley Grocery')}
                   value={bizName}
                   onChange={(e) => setBizName(e.target.value)}
                   className="cp-input mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm"
@@ -192,25 +199,25 @@ export function AuthPage({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="block text-sm">
-                  <span className="font-medium text-slate-700">Vertical</span>
+                  <span className="font-medium text-slate-700">{bn(language, 'Vertical')}</span>
                   <select
                     value={vertical}
                     onChange={(e) => setVertical(e.target.value as 'grocery' | 'service' | 'other')}
                     className="cp-input mt-1 w-full rounded-xl px-3 py-2.5 text-sm"
                   >
-                    <option value="grocery">Grocery</option>
-                    <option value="service">Service</option>
-                    <option value="other">Other</option>
+                    <option value="grocery">{bn(language, 'Grocery')}</option>
+                    <option value="service">{bn(language, 'Service')}</option>
+                    <option value="other">{bn(language, 'Other')}</option>
                   </select>
                 </label>
 
                 <label className="block text-sm">
-                  <span className="font-medium text-slate-700">Currency</span>
+                  <span className="font-medium text-slate-700">{bn(language, 'Currency')}</span>
                   <input
                     type="text"
                     required
                     pattern={REQUIRED_TEXT_PATTERN}
-                    title={REQUIRED_TEXT_TITLE}
+                    title={bn(language, REQUIRED_TEXT_TITLE)}
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
                     className="cp-input mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm uppercase"
@@ -218,7 +225,7 @@ export function AuthPage({
                 </label>
 
                 <label className="block text-sm">
-                  <span className="font-medium text-slate-700">Min cash reserve</span>
+                  <span className="font-medium text-slate-700">{bn(language, 'Min cash reserve')}</span>
                   <input
                     type="number"
                     required
@@ -242,7 +249,7 @@ export function AuthPage({
                 disabled={businessMutation.isPending}
                 className="cp-btn w-full min-h-[44px] rounded-xl bg-[#0d7480] text-white text-sm font-medium hover:bg-[#0a5c66] disabled:opacity-60"
               >
-                {businessMutation.isPending ? 'Creating business...' : 'Create business workspace'}
+                {businessMutation.isPending ? bn(language, 'Creating business...') : bn(language, 'Create business workspace')}
               </button>
             </form>
           </div>
@@ -329,7 +336,7 @@ export function AuthPage({
               style={{ color: t.muted }}
               className="hover:opacity-100 opacity-90 transition-opacity"
             >
-              How it works
+              {bn(language, 'How it works')}
             </button>
             <button
               type="button"
@@ -337,7 +344,7 @@ export function AuthPage({
               style={{ color: t.muted }}
               className="hover:opacity-100 opacity-90 transition-opacity"
             >
-              Cash picture
+              {bn(language, 'Cash picture')}
             </button>
             <button
               type="button"
@@ -345,14 +352,23 @@ export function AuthPage({
               style={{ color: t.muted }}
               className="hover:opacity-100 opacity-90 transition-opacity"
             >
-              Scenarios
+              {bn(language, 'Scenarios')}
             </button>
           </nav>
 
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={toggleLanguage}
+              aria-label={bn(language, language === 'en' ? 'Switch language to Bangla' : 'Switch language to English')}
+              style={{ borderColor: t.border, backgroundColor: t.card, color: t.ink }}
+              className="rounded-lg border px-3 py-2 text-xs font-semibold"
+            >
+              {language === 'en' ? 'বাংলা' : 'English'}
+            </button>
+            <button
+              type="button"
+              aria-label={bn(language, isDark ? 'Switch to light mode' : 'Switch to dark mode')}
               onClick={() => setIsDark((d) => !d)}
               style={{ borderColor: t.border, backgroundColor: t.card, color: t.ink }}
               className="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors"
@@ -378,7 +394,7 @@ export function AuthPage({
               style={{ backgroundColor: t.accent, color: t.accentInk }}
               className="rounded-lg px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-90"
             >
-              Sign in
+              {bn(language, 'Sign in')}
             </button>
           </div>
         </div>
@@ -392,17 +408,16 @@ export function AuthPage({
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
                 <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
-                <span>The cash-flow workspace</span>
+                <span>{bn(language, 'The cash-flow workspace')}</span>
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight leading-[1.06]">
-                Know where your <br />
-                <span style={{ color: t.accent }}>cash is going.</span>
+                {bn(language, 'Know where your')} <br />
+                <span style={{ color: t.accent }}>{bn(language, 'cash is going.')}</span>
               </h1>
 
               <p style={{ color: t.muted }} className="max-w-lg text-sm sm:text-base leading-relaxed">
-                Track what comes in and goes out, see cash gaps early, and find money tied up in
-                stock before you borrow.
+                {bn(language, 'Track what comes in and goes out, see cash gaps early, and find money tied up in stock before you borrow.')}
               </p>
             </div>
 
@@ -411,7 +426,7 @@ export function AuthPage({
               style={{ backgroundColor: t.card, borderColor: t.border }}
               className="rounded-2xl border p-5 sm:p-6"
               role="img"
-              aria-label="Illustrative cash-flow analytics overview"
+              aria-label={bn(language, 'Illustrative cash-flow analytics overview')}
             >
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -419,17 +434,17 @@ export function AuthPage({
                     style={{ color: t.accent }}
                     className="text-[11px] font-semibold uppercase tracking-[0.14em]"
                   >
-                    Cash-flow overview
+                    {bn(language, 'Cash-flow overview')}
                   </p>
                   <p style={{ color: t.muted }} className="mt-0.5 text-xs">
-                    Illustrative analytics view
+                    {bn(language, 'Illustrative analytics view')}
                   </p>
                 </div>
                 <span
                   style={{ borderColor: t.border, backgroundColor: t.accentSoft, color: t.accent }}
                   className="rounded-full border px-3 py-1 text-[11px] font-medium"
                 >
-                  14–30 day outlook
+                  {bn(language, '14–30 day outlook')}
                 </span>
               </div>
 
@@ -483,7 +498,7 @@ export function AuthPage({
                       style={{ backgroundColor: t.accent }}
                       className="inline-block h-2 w-2 rounded-full"
                     />
-                    <span className="text-xs font-semibold">Available cash</span>
+                    <span className="text-xs font-semibold">{bn(language, 'Available cash')}</span>
                   </div>
                   <p style={{ color: t.muted }} className="mt-1 pl-4 text-[11px]">
                     Current balance overview
@@ -498,7 +513,7 @@ export function AuthPage({
                       style={{ backgroundColor: t.indigo }}
                       className="inline-block h-2 w-2 rounded-full"
                     />
-                    <span className="text-xs font-semibold">Upcoming cash gaps</span>
+                    <span className="text-xs font-semibold">{bn(language, 'Upcoming cash gaps')}</span>
                   </div>
                   <p style={{ color: t.muted }} className="mt-1 pl-4 text-[11px]">
                     Forecast from your records
@@ -525,12 +540,12 @@ export function AuthPage({
               </div>
 
               <h2 className="mt-4 text-xl font-bold tracking-tight">
-                {mode === 'login' ? 'Welcome back' : 'Create your account'}
+                {bn(language, mode === 'login' ? 'Welcome back' : 'Create your account')}
               </h2>
               <p style={{ color: t.muted }} className="mt-1 text-xs">
                 {mode === 'login'
-                  ? 'Sign in to your CashPilot workspace.'
-                  : 'Start tracking cash, stock, and supplier dues.'}
+                  ? bn(language, 'Sign in to your CashPilot workspace.')
+                  : bn(language, 'Start tracking cash, stock, and supplier dues.')}
               </p>
 
               {/* Segmented Toggle */}
@@ -551,7 +566,7 @@ export function AuthPage({
                   }
                   className="rounded-lg py-2 text-xs font-semibold transition-colors shadow-xs"
                 >
-                  Sign in
+                  {bn(language, 'Sign in')}
                 </button>
                 <button
                   type="button"
@@ -566,7 +581,7 @@ export function AuthPage({
                   }
                   className="rounded-lg py-2 text-xs font-semibold transition-colors shadow-xs"
                 >
-                  Create account
+                  {bn(language, 'Create account')}
                 </button>
               </div>
 
@@ -580,11 +595,11 @@ export function AuthPage({
               >
                 {mode === 'register' && (
                   <label className="block text-xs font-medium">
-                    <span>Your name</span>
+                    <span>{bn(language, 'Your name')}</span>
                     <input
                       type="text"
                       required
-                      placeholder="Tariq Rahman"
+                      placeholder={bn(language, 'Tariq Rahman')}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       style={{
@@ -598,7 +613,7 @@ export function AuthPage({
                 )}
 
                 <label className="block text-xs font-medium">
-                  <span>Email address</span>
+                  <span>{bn(language, 'Email address')}</span>
                   <input
                     ref={emailInputRef}
                     type="email"
@@ -617,7 +632,7 @@ export function AuthPage({
                 </label>
 
                 <label className="block text-xs font-medium">
-                  <span>Password</span>
+                  <span>{bn(language, 'Password')}</span>
                   <div
                     style={{
                       backgroundColor: t.inputBg,
@@ -630,7 +645,7 @@ export function AuthPage({
                       required
                       minLength={mode === 'register' ? 8 : 1}
                       autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                      placeholder="Enter your password"
+                      placeholder={bn(language, 'Enter your password')}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       style={{ color: t.ink }}
@@ -642,7 +657,7 @@ export function AuthPage({
                       style={{ color: t.muted }}
                       className="ml-2 shrink-0 text-xs font-medium hover:opacity-100"
                     >
-                      {showPassword ? 'Hide' : 'Show'}
+                      {bn(language, showPassword ? 'Hide' : 'Show')}
                     </button>
                   </div>
                 </label>
@@ -659,7 +674,7 @@ export function AuthPage({
                       style={{ color: t.accent }}
                       className="text-xs font-medium hover:underline"
                     >
-                      Forgot password?
+                      {bn(language, 'Forgot password?')}
                     </button>
                   </div>
                 )}
@@ -681,10 +696,10 @@ export function AuthPage({
                 >
                   <span>
                     {authMutation.isPending
-                      ? 'Please wait...'
+                      ? bn(language, 'Please wait...')
                       : mode === 'login'
-                        ? 'Sign in'
-                        : 'Create account'}
+                        ? bn(language, 'Sign in')
+                        : bn(language, 'Create account')}
                   </span>
                   <span aria-hidden="true">→</span>
                 </button>
@@ -699,8 +714,8 @@ export function AuthPage({
                   className="w-full rounded-xl border py-2.5 text-xs font-medium transition-colors hover:opacity-100 disabled:opacity-50"
                 >
                   {demoMutation.isPending
-                    ? 'Loading FreshBasket Mart demo...'
-                    : 'Load FreshBasket Mart Demo'}
+                    ? bn(language, 'Loading FreshBasket Mart demo...')
+                    : bn(language, 'Load FreshBasket Mart Demo')}
                 </button>
                 {demoMutation.isError && (
                   <p className="mt-2 text-xs text-red-500">{demoMutation.error.message}</p>
@@ -721,13 +736,13 @@ export function AuthPage({
           <div className="lg:col-span-5 space-y-4">
             <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
               <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
-              <span>How it works</span>
+              <span>{bn(language, 'How it works')}</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
-              From your daily records to a decision.
+              {bn(language, 'From your daily records to a decision.')}
             </h2>
             <p style={{ color: t.muted }} className="text-sm leading-relaxed">
-              Three steps, all based on the records you enter. Nothing is guessed.
+              {bn(language, 'Three steps, all based on the records you enter. Nothing is guessed.')}
             </p>
           </div>
 
@@ -737,12 +752,12 @@ export function AuthPage({
                 01
               </div>
               <div className="col-span-10 space-y-1.5">
-                <h3 className="text-base font-semibold">Record</h3>
+                <h3 className="text-base font-semibold">{bn(language, 'Record')}</h3>
                 <p className="text-sm">
-                  Log sales, purchases, expenses, returns and partial payments as they happen.
+                  {bn(language, 'Log sales, purchases, expenses, returns and partial payments as they happen.')}
                 </p>
                 <p style={{ color: t.muted }} className="text-xs">
-                  Credit sales stay as money customers owe until they are paid.
+                  {bn(language, 'Credit sales stay as money customers owe until they are paid.')}
                 </p>
               </div>
             </div>
@@ -752,11 +767,10 @@ export function AuthPage({
                 02
               </div>
               <div className="col-span-10 space-y-1.5">
-                <h3 className="text-base font-semibold">Forecast</h3>
-                <p className="text-sm">See cash day by day for the next 7, 14 or 30 days.</p>
+                <h3 className="text-base font-semibold">{bn(language, 'Forecast')}</h3>
+                <p className="text-sm">{bn(language, 'See cash day by day for the next 7, 14 or 30 days.')}</p>
                 <p style={{ color: t.muted }} className="text-xs">
-                  Supplier dues, scheduled expenses and expected collections each stay labeled by
-                  source.
+                  {bn(language, 'Supplier dues, scheduled expenses and expected collections each stay labeled by source.')}
                 </p>
               </div>
             </div>
@@ -766,13 +780,12 @@ export function AuthPage({
                 03
               </div>
               <div className="col-span-10 space-y-1.5">
-                <h3 className="text-base font-semibold">Decide</h3>
+                <h3 className="text-base font-semibold">{bn(language, 'Decide')}</h3>
                 <p className="text-sm">
-                  Find out when cash falls below your reserve, why, and what can close the gap.
+                  {bn(language, 'Find out when cash falls below your reserve, why, and what can close the gap.')}
                 </p>
                 <p style={{ color: t.muted }} className="text-xs">
-                  Cash already inside the business, such as overdue dues and slow stock, is checked
-                  before any borrowing.
+                  {bn(language, 'Cash already inside the business, such as overdue dues and slow stock, is checked before any borrowing.')}
                 </p>
               </div>
             </div>
@@ -790,15 +803,14 @@ export function AuthPage({
           <div className="lg:col-span-7 space-y-3">
             <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
               <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
-              <span>Cash picture</span>
+              <span>{bn(language, 'Cash picture')}</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
-              A profitable shop can still run out of cash.
+              {bn(language, 'A profitable shop can still run out of cash.')}
             </h2>
           </div>
           <p style={{ color: t.muted }} className="lg:col-span-5 text-sm leading-relaxed">
-            CashPilot separates the money you have from the money that is promised, owed or sitting
-            on a shelf.
+            {bn(language, 'CashPilot separates the money you have from the money that is promised, owed or sitting on a shelf.')}
           </p>
         </div>
 
@@ -808,58 +820,58 @@ export function AuthPage({
             <div
               style={{ backgroundColor: t.accent }}
               className="col-span-4 rounded-lg"
-              title="Cash on hand"
+              title={bn(language, 'Cash on hand')}
             />
             <div
               style={{ backgroundColor: t.sageBar }}
               className="col-span-3 rounded-lg"
-              title="Customers owe you"
+              title={bn(language, 'Customers owe you')}
             />
             <div
               style={{
                 backgroundImage: `repeating-linear-gradient(-45deg, ${t.amber}55, ${t.amber}55 6px, ${t.amber}22 6px, ${t.amber}22 12px)`,
               }}
               className="col-span-3 rounded-lg"
-              title="Tied up in slow stock"
+              title={bn(language, 'Tied up in slow stock')}
             />
             <div
               style={{ backgroundColor: t.periwinkle }}
               className="col-span-2 rounded-lg"
-              title="You owe suppliers"
+              title={bn(language, 'You owe suppliers')}
             />
           </div>
           <p style={{ color: t.muted }} className="text-right text-[11px]">
-            Illustrative proportions
+            {bn(language, 'Illustrative proportions')}
           </p>
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
             <div style={{ backgroundColor: t.accent }} className="h-[2px] w-full" />
-            <h3 className="pt-2 text-sm font-semibold">Cash on hand</h3>
+            <h3 className="pt-2 text-sm font-semibold">{bn(language, 'Cash on hand')}</h3>
             <p style={{ color: t.muted }} className="text-xs">
-              Money you can spend today.
+              {bn(language, 'Money you can spend today.')}
             </p>
           </div>
           <div className="space-y-1.5">
             <div style={{ backgroundColor: t.sageBar }} className="h-[2px] w-full" />
-            <h3 className="pt-2 text-sm font-semibold">Customers owe you</h3>
+            <h3 className="pt-2 text-sm font-semibold">{bn(language, 'Customers owe you')}</h3>
             <p style={{ color: t.muted }} className="text-xs">
-              Revenue that is not cash until it is collected.
+              {bn(language, 'Revenue that is not cash until it is collected.')}
             </p>
           </div>
           <div className="space-y-1.5">
             <div style={{ backgroundColor: t.amber }} className="h-[2px] w-full" />
-            <h3 className="pt-2 text-sm font-semibold">Tied up in slow stock</h3>
+            <h3 className="pt-2 text-sm font-semibold">{bn(language, 'Tied up in slow stock')}</h3>
             <p style={{ color: t.muted }} className="text-xs">
-              Capital you can release by reordering less.
+              {bn(language, 'Capital you can release by reordering less.')}
             </p>
           </div>
           <div className="space-y-1.5">
             <div style={{ backgroundColor: t.indigo }} className="h-[2px] w-full" />
-            <h3 className="pt-2 text-sm font-semibold">You owe suppliers</h3>
+            <h3 className="pt-2 text-sm font-semibold">{bn(language, 'You owe suppliers')}</h3>
             <p style={{ color: t.muted }} className="text-xs">
-              Payments already committed, with due dates.
+              {bn(language, 'Payments already committed, with due dates.')}
             </p>
           </div>
         </div>
@@ -875,14 +887,13 @@ export function AuthPage({
           <div className="lg:col-span-5 space-y-5">
             <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
               <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
-              <span>Scenario lab</span>
+              <span>{bn(language, 'Scenario Lab')}</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
-              Test a decision before you make it.
+              {bn(language, 'Test a decision before you make it.')}
             </h2>
             <p style={{ color: t.muted }} className="text-sm leading-relaxed">
-              Each scenario changes one thing, reruns the same forecast, and shows how much the cash
-              gap shrinks.
+              {bn(language, 'Each scenario changes one thing, reruns the same forecast, and shows how much the cash gap shrinks.')}
             </p>
 
             <div style={{ borderColor: t.border }} className="divide-y border-t border-b">
@@ -899,9 +910,9 @@ export function AuthPage({
                     }}
                     className="grid w-full grid-cols-12 gap-3 px-2 py-3.5 text-left transition-colors"
                   >
-                    <span className="col-span-5 text-xs font-semibold">{sc.title}</span>
+                    <span className="col-span-5 text-xs font-semibold">{bn(language, sc.title)}</span>
                     <span style={{ color: t.muted }} className="col-span-7 text-xs">
-                      {sc.desc}
+                      {bn(language, sc.desc)}
                     </span>
                   </button>
                 )
@@ -916,16 +927,16 @@ export function AuthPage({
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold">{activeScenarioObj.title}</h3>
+                  <h3 className="text-sm font-semibold">{bn(language, activeScenarioObj.title)}</h3>
                   <p style={{ color: t.muted }} className="text-xs">
-                    Baseline compared with the scenario
+                    {bn(language, 'Baseline compared with the scenario')}
                   </p>
                 </div>
                 <span
                   style={{ borderColor: t.border, color: t.muted }}
                   className="rounded-md border px-2.5 py-1 text-[11px] font-medium"
                 >
-                  Illustrative
+                  {bn(language, 'Illustrative')}
                 </span>
               </div>
 
@@ -974,18 +985,18 @@ export function AuthPage({
               <div className="mt-4 flex flex-wrap items-center gap-5 text-[11px]">
                 <span className="flex items-center gap-2" style={{ color: t.muted }}>
                   <span style={{ backgroundColor: t.accent }} className="inline-block h-[2px] w-3.5" />
-                  With scenario
+                  {bn(language, 'With scenario')}
                 </span>
                 <span className="flex items-center gap-2" style={{ color: t.muted }}>
                   <span
                     style={{ borderColor: t.amber }}
                     className="inline-block w-3.5 border-t-2 border-dashed"
                   />
-                  Minimum reserve
+                  {bn(language, 'Minimum reserve')}
                 </span>
                 <span className="flex items-center gap-2" style={{ color: t.muted }}>
                   <span style={{ backgroundColor: t.indigo }} className="inline-block h-[2px] w-3.5" />
-                  Baseline
+                  {bn(language, 'Baseline')}
                 </span>
               </div>
             </div>
@@ -994,8 +1005,7 @@ export function AuthPage({
               style={{ borderColor: t.amber }}
               className="border-l-2 pl-4 text-sm sm:text-base font-medium leading-relaxed"
             >
-              The system calculates every number. The AI advisor only explains the results and cites
-              where they come from.
+              {bn(language, 'The system calculates every number. The AI advisor only explains the results and cites where they come from.')}
             </blockquote>
           </div>
         </div>
@@ -1024,16 +1034,16 @@ export function AuthPage({
                     </svg>
                   </span>
                   <h2 id="cp-recovery-title" className="mt-4 text-xl font-semibold">
-                    Reset your password
+                    {bn(language, 'Reset your password')}
                   </h2>
                   <p className="mt-1.5 text-sm text-slate-500">
-                    Enter the email address associated with your CashPilot account.
+                    {bn(language, 'Enter the email address associated with your CashPilot account.')}
                   </p>
                 </div>
                 <button
                   type="button"
                   className="cp-recovery-close"
-                  aria-label="Close password recovery"
+                  aria-label={bn(language, 'Close password recovery')}
                   onClick={() => setShowRecovery(false)}
                 >
                   ×
@@ -1048,7 +1058,7 @@ export function AuthPage({
                 }}
               >
                 <label className="block text-xs font-medium">
-                  <span>Email address</span>
+                  <span>{bn(language, 'Email address')}</span>
                   <input
                     ref={recoveryInputRef}
                     type="email"
@@ -1065,15 +1075,14 @@ export function AuthPage({
                 </label>
                 {recoverySubmitted && (
                   <p role="status" className="cp-recovery-demo-note rounded-xl p-3 text-sm">
-                    Password reset functionality is currently in demo mode. Email delivery is not
-                    configured yet.
+                    {bn(language, 'Password reset functionality is currently in demo mode. Email delivery is not configured yet.')}
                   </p>
                 )}
                 <button
                   type="submit"
                   className="cp-btn cp-auth-submit w-full rounded-xl py-3 text-sm font-semibold"
                 >
-                  Send Reset Link
+                  {bn(language, 'Send Reset Link')}
                 </button>
                 <button
                   type="button"

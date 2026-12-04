@@ -25,6 +25,7 @@ def ask_advisor_endpoint(
         business_id=business_id,
         user_id=current_user.id,
         question=payload.question,
+        language=payload.language,
     )
 
 

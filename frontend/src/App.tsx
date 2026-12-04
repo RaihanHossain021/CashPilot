@@ -13,8 +13,10 @@ import { PartiesPage } from './pages/Parties'
 import { ScenarioLabPage } from './pages/ScenarioLab'
 import { BusinessProfilePage } from './pages/BusinessProfile'
 import type { ScenarioRequestPayload } from './types'
+import { bn, useAppLanguage } from './components/LanguageContext'
 
 function App() {
+  const { language } = useAppLanguage()
   const queryClient = useQueryClient()
   const [hasToken, setHasToken] = useState<boolean>(() => Boolean(getStoredToken()))
   const [activeTab, setActiveTab] = useState<NavTab>(getTabFromLocation)
@@ -100,7 +102,7 @@ function App() {
     return (
       <main className="min-h-screen flex items-center justify-center p-6">
         <div className="glass-panel rounded-2xl px-6 py-4 text-sm text-slate-600">
-          Loading your CashPilot workspace...
+          {bn(language, 'Loading your CashPilot workspace...')}
         </div>
       </main>
     )
@@ -177,6 +179,7 @@ function SignOutConfirmation({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const { language } = useAppLanguage()
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !isSigningOut) onCancel()
@@ -192,11 +195,11 @@ function SignOutConfirmation({
       className="pointer-events-none fixed inset-0 z-[2000] flex items-center justify-center p-4"
     >
       <section role="dialog" aria-modal="true" aria-labelledby="signout-title" className="glass-panel cp-enter pointer-events-auto w-full max-w-md rounded-2xl p-6">
-        <h2 id="signout-title" className="text-lg font-semibold text-slate-900">Sign out of CashPilot?</h2>
-        <p className="mt-2 text-sm text-slate-600">Are you sure you want to sign out of your account? You will need to sign in again to access your business workspace.</p>
+        <h2 id="signout-title" className="text-lg font-semibold text-slate-900">{bn(language, 'Sign out of CashPilot?')}</h2>
+        <p className="mt-2 text-sm text-slate-600">{bn(language, 'Are you sure you want to sign out of your account? You will need to sign in again to access your business workspace.')}</p>
         <div className="mt-6 flex justify-end gap-2">
-          <button type="button" disabled={isSigningOut} onClick={onCancel} className="cp-btn rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
-          <button type="button" disabled={isSigningOut} onClick={onConfirm} className="cp-btn rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60">{isSigningOut ? 'Signing out…' : 'Sign Out'}</button>
+          <button type="button" disabled={isSigningOut} onClick={onCancel} className="cp-btn rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">{bn(language, 'Cancel')}</button>
+          <button type="button" disabled={isSigningOut} onClick={onConfirm} className="cp-btn rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60">{isSigningOut ? bn(language, 'Signing out…') : bn(language, 'Sign Out')}</button>
         </div>
       </section>
     </div>,
