@@ -1,12 +1,40 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useEffect, useState } from 'react'
+import { ContentAreaBackdrop } from '../components/ContentAreaBackdrop'
 import { api, formatMoney } from '../api'
+import type { PartyBalanceOut, PartyUpdatePayload } from '../types'
+import { normalizeText, REQUIRED_TEXT_PATTERN, REQUIRED_TEXT_TITLE } from '../validation'
+
+function PartyActionIcon({ name }: { name: 'edit' | 'delete' }) {
+  return name === 'edit'
+    ? <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5"><path d="m12.9 3.1 4 4M3 17l3.8-.8L16 7a1.8 1.8 0 0 0-2.6-2.6l-9.2 9.2L3 17Z" /></svg>
+    : <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5"><path d="M3.5 5.5h13m-11.5 0 .8 11h7.4l.8-11M7.5 5.5V3.7h5v1.8m-4 3v5m3-5v5" /></svg>
+}
 
 export function PartiesPage() {
   const queryClient = useQueryClient()
   const [kind, setKind] = useState<'customer' | 'supplier'>('customer')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [editingParty, setEditingParty] = useState<PartyBalanceOut | null>(null)
+  const [editPartyForm, setEditPartyForm] = useState<PartyUpdatePayload | null>(null)
+  const [deletingParty, setDeletingParty] = useState<PartyBalanceOut | null>(null)
+  const [partyFeedback, setPartyFeedback] = useState('')
+
+  useEffect(() => {
+    const applySearchAction = () => {
+      const query = window.location.hash.split('?')[1]
+      const requestedKind = new URLSearchParams(query).get('kind')
+      if (requestedKind === 'customer' || requestedKind === 'supplier') {
+        setKind(requestedKind)
+        window.requestAnimationFrame(() => document.querySelector('.cp-parties-form-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+      }
+    }
+    applySearchAction()
+    window.addEventListener('hashchange', applySearchAction)
+    return () => window.removeEventListener('hashchange', applySearchAction)
+  }, [])
 
   const partiesQuery = useQuery({
     queryKey: ['parties-balances'],
@@ -15,7 +43,7 @@ export function PartiesPage() {
 
   const createMutation = useMutation({
     mutationFn: () => {
-      const payload = { name: name.trim(), phone: phone.trim() || null }
+      const payload = { name: normalizeText(name), phone: normalizeText(phone) || null }
       return kind === 'customer' ? api.createCustomer(payload) : api.createSupplier(payload)
     },
     onSuccess: () => {
@@ -27,12 +55,51 @@ export function PartiesPage() {
     },
   })
 
+  const editMutation = useMutation({
+    mutationFn: ({ party, payload }: { party: PartyBalanceOut; payload: PartyUpdatePayload }) =>
+      party.kind === 'customer' ? api.updateCustomer(party.id, payload) : api.updateSupplier(party.id, payload),
+    onSuccess: () => {
+      setEditingParty(null)
+      setEditPartyForm(null)
+      setPartyFeedback('Party details updated.')
+      void queryClient.invalidateQueries({ queryKey: ['parties-balances'] })
+      void queryClient.invalidateQueries({ queryKey: ['customers'] })
+      void queryClient.invalidateQueries({ queryKey: ['suppliers'] })
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (party: PartyBalanceOut) => party.kind === 'customer'
+      ? api.deleteCustomer(party.id)
+      : api.deleteSupplier(party.id),
+    onSuccess: (_result, party) => {
+      setDeletingParty(null)
+      setPartyFeedback(`${party.kind === 'customer' ? 'Customer' : 'Supplier'} deleted.`)
+      void queryClient.invalidateQueries({ queryKey: ['parties-balances'] })
+      void queryClient.invalidateQueries({ queryKey: ['customers'] })
+      void queryClient.invalidateQueries({ queryKey: ['suppliers'] })
+    },
+  })
+
+  const openPartyEditor = (party: PartyBalanceOut) => {
+    setPartyFeedback('')
+    setEditingParty(party)
+    setEditPartyForm({ name: party.name, phone: party.phone })
+    editMutation.reset()
+  }
+
+  const closePartyEditor = () => {
+    setEditingParty(null)
+    setEditPartyForm(null)
+    editMutation.reset()
+  }
+
   const data = partiesQuery.data
   const activeList = kind === 'customer' ? (data?.customers ?? []) : (data?.suppliers ?? [])
   const currency = data?.currency ?? ''
 
   return (
-    <div className="space-y-6 cp-enter">
+    <div className="cp-parties-page space-y-6 cp-enter">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Parties</h1>
@@ -61,14 +128,16 @@ export function PartiesPage() {
           </button>
         </div>
       </div>
+      {partyFeedback && <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700">{partyFeedback}</p>}
 
       {/* Add Party */}
-      <section className="glass-panel rounded-3xl p-6">
+      <section className="cp-parties-form-panel glass-panel rounded-3xl p-6">
         <h2 className="text-base font-semibold text-slate-900">
           Add {kind === 'customer' ? 'customer' : 'supplier'}
         </h2>
         <form
           className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3"
+          onInput={() => { createMutation.reset(); setPartyFeedback('') }}
           onSubmit={(e) => {
             e.preventDefault()
             createMutation.mutate()
@@ -77,13 +146,16 @@ export function PartiesPage() {
           <input
             type="text"
             required
+            pattern={REQUIRED_TEXT_PATTERN}
+            title={REQUIRED_TEXT_TITLE}
             placeholder={kind === 'customer' ? 'Customer name' : 'Supplier name'}
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="cp-input rounded-xl px-3.5 py-2.5 text-sm"
           />
           <input
-            type="text"
+            type="tel"
+            inputMode="tel"
             placeholder="Phone (optional)"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -97,6 +169,8 @@ export function PartiesPage() {
             {createMutation.isPending ? 'Adding...' : `Add ${kind}`}
           </button>
         </form>
+        {createMutation.isSuccess && <p role="status" className="mt-3 text-xs text-emerald-700">{kind === 'customer' ? 'Customer' : 'Supplier'} added successfully.</p>}
+        {createMutation.isError && <p role="alert" className="mt-3 text-xs text-red-700">{createMutation.error.message}</p>}
       </section>
 
       {/* Party List */}
@@ -104,9 +178,9 @@ export function PartiesPage() {
         {activeList.map((party) => {
           const hasOverdue = Number(party.overdue_amount) > 0
           return (
-            <article key={party.id} className="glass-panel cp-card-lift rounded-2xl p-5">
+            <article key={party.id} className="cp-party-info-card glass-panel cp-card-lift rounded-2xl p-5">
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="flex min-w-0 flex-col">
                   <h3 className="font-semibold text-slate-900">{party.name}</h3>
                   <p className="text-xs text-slate-500">{party.phone ?? 'No phone on file'}</p>
                 </div>
@@ -115,6 +189,10 @@ export function PartiesPage() {
                     Overdue
                   </span>
                 )}
+                <div className="flex shrink-0 gap-1">
+                <button type="button" onClick={() => openPartyEditor(party)} className="cp-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#0d7480] hover:bg-emerald-500/10" aria-label={`Edit ${party.name}`}><PartyActionIcon name="edit" />Edit</button>
+                <button type="button" onClick={() => { setPartyFeedback(''); setDeletingParty(party); deleteMutation.reset() }} className="cp-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-500/10" aria-label={`Delete ${party.name}`}><PartyActionIcon name="delete" />Delete</button>
+                </div>
               </div>
 
               <div className="mt-4 pt-3 border-t border-slate-900/8 grid grid-cols-2 gap-3 text-xs">
@@ -146,6 +224,34 @@ export function PartiesPage() {
           )
         })}
       </section>
+
+      {editingParty && editPartyForm && <>
+        <ContentAreaBackdrop onMouseDown={closePartyEditor} />
+        {createPortal(<div className="cp-app-shell pointer-events-none fixed inset-0 z-[2000] flex min-h-screen min-h-[100dvh] items-center justify-center overflow-y-auto p-4">
+          <section className="glass-panel pointer-events-auto my-auto w-full max-w-lg rounded-3xl p-6" role="dialog" aria-modal="true" aria-labelledby="edit-party-title">
+            <h2 id="edit-party-title" className="text-lg font-semibold text-slate-900">Edit {editingParty.kind}</h2>
+            <p className="mt-1 text-xs text-slate-500">Party balances are calculated from linked ledger transactions and cannot be edited here.</p>
+            <form className="mt-5 space-y-3" onInput={() => editMutation.reset()} onSubmit={(event) => { event.preventDefault(); if (editPartyForm) editMutation.mutate({ party: editingParty, payload: { name: normalizeText(editPartyForm.name), phone: normalizeText(editPartyForm.phone ?? '') || null } }) }}>
+              <label className="block text-xs"><span className="font-medium text-slate-700">{editingParty.kind === 'customer' ? 'Customer' : 'Supplier'} name</span><input required pattern={REQUIRED_TEXT_PATTERN} title={REQUIRED_TEXT_TITLE} value={editPartyForm.name} onChange={(event) => setEditPartyForm({ ...editPartyForm, name: event.target.value })} className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm" /></label>
+              <label className="block text-xs"><span className="font-medium text-slate-700">Phone number (optional)</span><input type="tel" inputMode="tel" value={editPartyForm.phone ?? ''} onChange={(event) => setEditPartyForm({ ...editPartyForm, phone: event.target.value || null })} className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm" /></label>
+              {editMutation.isError && <p role="alert" className="text-xs text-red-700">{editMutation.error.message}</p>}
+              <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={closePartyEditor} className="cp-btn rounded-xl px-4 py-2 text-sm text-slate-600">Cancel</button><button type="submit" disabled={editMutation.isPending} className="cp-btn rounded-xl bg-[#0d7480] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{editMutation.isPending ? 'Saving…' : 'Save changes'}</button></div>
+            </form>
+          </section>
+        </div>, document.body)}
+      </>}
+
+      {deletingParty && <>
+        <ContentAreaBackdrop onMouseDown={() => { if (!deleteMutation.isPending) setDeletingParty(null) }} />
+        {createPortal(<div className="cp-app-shell pointer-events-none fixed inset-0 z-[2000] flex min-h-screen min-h-[100dvh] items-center justify-center overflow-y-auto p-4">
+          <section className="glass-panel pointer-events-auto w-full max-w-md rounded-3xl p-6" role="alertdialog" aria-modal="true" aria-labelledby="delete-party-title" aria-describedby="delete-party-description">
+            <h2 id="delete-party-title" className="text-lg font-semibold text-slate-900">Delete {deletingParty.kind}?</h2>
+            <p id="delete-party-description" className="mt-2 text-sm text-slate-600">Delete <strong>{deletingParty.name}</strong>? Linked ledger history prevents deletion and will remain intact.</p>
+            {deleteMutation.isError && <p role="alert" className="mt-3 text-xs text-red-700">{deleteMutation.error.message}</p>}
+            <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={deleteMutation.isPending} onClick={() => setDeletingParty(null)} className="cp-btn rounded-xl px-4 py-2 text-sm text-slate-600">Cancel</button><button type="button" disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(deletingParty)} className="cp-btn rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{deleteMutation.isPending ? 'Deleting…' : `Delete ${deletingParty.kind}`}</button></div>
+          </section>
+        </div>, document.body)}
+      </>}
     </div>
   )
 }

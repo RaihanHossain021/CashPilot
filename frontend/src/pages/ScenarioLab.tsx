@@ -1,7 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Area,
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ReferenceLine,
@@ -77,6 +79,10 @@ export function ScenarioLabPage({
     () => prefill?.planned_purchase_date ?? addDaysIso(fallbackToday, 3),
   )
 
+  const purchaseAmountIsValid = /^\d+(?:\.\d{0,2})?$/.test(purchaseAmount.trim())
+    && Number.isFinite(Number(purchaseAmount))
+    && Number(purchaseAmount) > 0
+
   const [lastResult, setLastResult] = useState<ScenarioResponse | null>(null)
   const [pinned, setPinned] = useState<PinnedScenario[]>([])
 
@@ -84,6 +90,9 @@ export function ScenarioLabPage({
   const asOfIso = options?.as_of ?? fallbackToday
   const minPurchaseDate = addDaysIso(asOfIso, 1)
   const maxPurchaseDate = addDaysIso(asOfIso, horizonDays)
+  const purchaseDateIsValid = Boolean(purchaseDate)
+    && purchaseDate >= minPurchaseDate
+    && purchaseDate <= maxPurchaseDate
 
   const resolvedTxId = useMemo(() => {
     if (!selectedTxId || !options) return selectedTxId
@@ -108,6 +117,7 @@ export function ScenarioLabPage({
   }, [options, selectedTxId, resolvedTxId, selectedEventId, resolvedEventId])
 
   const handleHorizonChange = (h: 7 | 14 | 30) => {
+    scenarioMutation.reset()
     setHorizonDays(h)
     if (delayDays > h) setDelayDays(h)
     const nextMax = addDaysIso(asOfIso, h)
@@ -161,16 +171,12 @@ export function ScenarioLabPage({
       }
     }
     const amtNum = Number(purchaseAmount)
-    if (!Number.isFinite(amtNum) || amtNum <= 0) return null
-    const clampedDate =
-      purchaseDate < minPurchaseDate || purchaseDate > maxPurchaseDate
-        ? addDaysIso(asOfIso, Math.min(3, horizonDays))
-        : purchaseDate
+    if (!purchaseAmountIsValid || !purchaseDateIsValid || !Number.isFinite(amtNum)) return null
     return {
       type: 'planned_purchase',
       horizon_days: horizonDays,
       planned_purchase_amount: String(amtNum),
-      planned_purchase_date: clampedDate,
+      planned_purchase_date: purchaseDate,
     }
   }, [
     availability,
@@ -182,7 +188,9 @@ export function ScenarioLabPage({
     resolvedTxId,
     resolvedEventId,
     purchaseAmount,
+    purchaseAmountIsValid,
     purchaseDate,
+    purchaseDateIsValid,
     minPurchaseDate,
     maxPurchaseDate,
     asOfIso,
@@ -351,6 +359,8 @@ export function ScenarioLabPage({
           </div>
         </div>
 
+        {compareDefaultsMutation.isError && <p role="alert" className="mt-3 text-xs text-red-700">{compareDefaultsMutation.error.message}</p>}
+
         {prefillNotice && (
           <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
             {prefillNotice}
@@ -376,13 +386,14 @@ export function ScenarioLabPage({
                 disabled={!enabled}
                 title={!enabled ? tab.emptyMsg : undefined}
                 onClick={() => {
+                  scenarioMutation.reset()
                   setScenarioType(tab.id)
                   setSelectedTxId('')
                   setSelectedEventId('')
                 }}
-                className={`cp-btn p-3 rounded-2xl text-left border ${
+                className={`cp-btn cp-scenario-action-card p-3 rounded-2xl text-left border ${
                   active
-                    ? 'bg-[#13252f] text-white border-[#13252f]'
+                    ? 'cp-scenario-action-active bg-[#13252f] text-white border-[#13252f]'
                     : 'glass-panel-soft text-slate-800 border-slate-900/10'
                 } disabled:opacity-45 disabled:cursor-not-allowed`}
               >
@@ -407,7 +418,7 @@ export function ScenarioLabPage({
                   max={100}
                   step={5}
                   value={collectPct}
-                  onChange={(e) => setCollectPct(Number(e.target.value))}
+                  onChange={(e) => { scenarioMutation.reset(); setCollectPct(Number(e.target.value)) }}
                   className="mt-2 w-full accent-[#0d7480]"
                 />
               </label>
@@ -415,7 +426,7 @@ export function ScenarioLabPage({
                 <span className="font-medium text-slate-700">Target overdue customer invoice</span>
                 <select
                   value={selectedTxId}
-                  onChange={(e) => setSelectedTxId(e.target.value)}
+                  onChange={(e) => { scenarioMutation.reset(); setSelectedTxId(e.target.value) }}
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
                 >
                   <option value="">All overdue customer invoices</option>
@@ -442,7 +453,7 @@ export function ScenarioLabPage({
                   max={horizonDays}
                   step={1}
                   value={Math.min(delayDays, horizonDays)}
-                  onChange={(e) => setDelayDays(Number(e.target.value))}
+                  onChange={(e) => { scenarioMutation.reset(); setDelayDays(Number(e.target.value)) }}
                   className="mt-2 w-full accent-[#0d7480]"
                 />
               </label>
@@ -450,7 +461,7 @@ export function ScenarioLabPage({
                 <span className="font-medium text-slate-700">Target supplier payable</span>
                 <select
                   value={selectedTxId}
-                  onChange={(e) => setSelectedTxId(e.target.value)}
+                  onChange={(e) => { scenarioMutation.reset(); setSelectedTxId(e.target.value) }}
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
                 >
                   <option value="">Largest upcoming payable in horizon</option>
@@ -476,7 +487,7 @@ export function ScenarioLabPage({
                   max={100}
                   step={5}
                   value={reorderPct}
-                  onChange={(e) => setReorderPct(Number(e.target.value))}
+                  onChange={(e) => { scenarioMutation.reset(); setReorderPct(Number(e.target.value)) }}
                   className="mt-2 w-full accent-[#0d7480]"
                 />
               </label>
@@ -484,7 +495,7 @@ export function ScenarioLabPage({
                 <span className="font-medium text-slate-700">Target planned reorder</span>
                 <select
                   value={selectedEventId}
-                  onChange={(e) => setSelectedEventId(e.target.value)}
+                  onChange={(e) => { scenarioMutation.reset(); setSelectedEventId(e.target.value) }}
                   className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
                 >
                   <option value="">Default planned reorder in horizon</option>
@@ -506,12 +517,15 @@ export function ScenarioLabPage({
                 </span>
                 <input
                   type="number"
-                  min={1}
-                  step="100"
+                  required
+                  min="0.01"
+                  step="0.01"
                   value={purchaseAmount}
-                  onChange={(e) => setPurchaseAmount(e.target.value)}
-                  className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm tabular-nums"
+                  aria-invalid={scenarioType === 'planned_purchase' && !purchaseAmountIsValid}
+                  onChange={(e) => { setPurchaseAmount(e.target.value); scenarioMutation.reset() }}
+                  className={`cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm tabular-nums ${scenarioType === 'planned_purchase' && !purchaseAmountIsValid ? 'cp-validation-invalid' : ''}`}
                 />
+                {scenarioType === 'planned_purchase' && !purchaseAmountIsValid && <span role="alert" className="mt-1 block text-[11px] text-red-700">Enter a valid purchase amount greater than zero, with up to two decimal places.</span>}
               </label>
               <label className="block text-xs">
                 <span className="font-medium text-slate-700">
@@ -519,12 +533,15 @@ export function ScenarioLabPage({
                 </span>
                 <input
                   type="date"
+                  required
                   min={minPurchaseDate}
                   max={maxPurchaseDate}
                   value={purchaseDate}
-                  onChange={(e) => setPurchaseDate(e.target.value)}
-                  className="cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
+                  aria-invalid={scenarioType === 'planned_purchase' && !purchaseDateIsValid}
+                  className={`cp-input mt-1 w-full rounded-xl px-3 py-2 text-sm ${scenarioType === 'planned_purchase' && !purchaseDateIsValid ? 'cp-validation-invalid' : ''}`}
+                  onChange={(e) => { scenarioMutation.reset(); setPurchaseDate(e.target.value) }}
                 />
+                {scenarioType === 'planned_purchase' && !purchaseDateIsValid && <span role="alert" className="mt-1 block text-[11px] text-red-700">Choose a date within the available purchase window.</span>}
               </label>
             </>
           )}
@@ -532,7 +549,7 @@ export function ScenarioLabPage({
       </section>
 
       {scenarioMutation.isError && (
-        <div className="glass-panel rounded-2xl p-4 border-red-200 text-xs text-red-700">
+        <div role="alert" className="glass-panel rounded-2xl p-4 border-red-200 text-xs text-red-700">
           {scenarioMutation.error.message}
         </div>
       )}
@@ -613,7 +630,7 @@ export function ScenarioLabPage({
           </section>
 
           {/* Baseline vs Simulated Chart */}
-          <section className="glass-panel rounded-3xl p-6">
+          <section className="cp-scenario-chart glass-panel rounded-3xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">
@@ -651,18 +668,41 @@ export function ScenarioLabPage({
               </div>
             </div>
 
-            <div className="mt-4 h-80 w-full">
+            <div className="mt-3 h-[22rem] w-full sm:h-[25rem]">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData} margin={{ top: 10, right: 16, left: 4, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(19, 37, 47, 0.08)" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#526773' }} />
-                  <YAxis domain={yDomain} tick={{ fontSize: 11, fill: '#526773' }} />
+                <LineChart data={chartData} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="scenarioBaselineFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#38C9D9" stopOpacity={0.22} />
+                      <stop offset="72%" stopColor="#38C9D9" stopOpacity={0.055} />
+                      <stop offset="100%" stopColor="#38C9D9" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="scenarioSimulatedFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#00D69A" stopOpacity={0.34} />
+                      <stop offset="72%" stopColor="#00D69A" stopOpacity={0.1} />
+                      <stop offset="100%" stopColor="#00D69A" stopOpacity={0} />
+                    </linearGradient>
+                    <filter id="scenarioCashLineGlow" x="-30%" y="-30%" width="160%" height="160%">
+                      <feGaussianBlur stdDeviation="2" result="softGlow" />
+                      <feMerge>
+                        <feMergeNode in="softGlow" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 4" stroke="var(--border-glass)" vertical={false} />
+                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} />
+                  <YAxis domain={yDomain} axisLine={false} tickLine={false} width={92} tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} tickFormatter={(value: number) => formatMoney(value, lastResult.currency)} />
                   <Tooltip
+                    cursor={{ stroke: 'rgba(56, 201, 217, 0.38)', strokeWidth: 1 }}
+                    labelStyle={{ color: 'var(--ink)', fontWeight: 600, paddingBottom: 4 }}
                     contentStyle={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.94)',
+                      backgroundColor: 'var(--bg-surface-strong)',
                       backdropFilter: 'blur(12px)',
-                      borderRadius: '14px',
-                      border: '1px solid rgba(19, 37, 47, 0.1)',
+                      borderRadius: '12px',
+                      border: '1px solid var(--border-glass)',
+                      color: 'var(--ink)',
+                      boxShadow: '0 16px 38px rgba(0, 0, 0, 0.22)',
                       fontSize: '12px',
                     }}
                     formatter={(val, name) => [
@@ -672,27 +712,58 @@ export function ScenarioLabPage({
                   />
                   <ReferenceLine
                     y={Number(lastResult.baseline.min_cash_reserve)}
-                    stroke="#e11d48"
+                    stroke="#FB7185"
                     strokeDasharray="5 5"
-                    label={{ value: 'Min Reserve', fill: '#e11d48', fontSize: 11 }}
+                    label={{ value: 'Min Reserve', fill: '#FDA4AF', fontSize: 11 }}
                   />
-                  <ReferenceLine y={0} stroke="rgba(19, 37, 47, 0.25)" />
+                  <ReferenceLine y={0} stroke="rgba(154, 184, 172, 0.35)" />
+                  <Area
+                    type="monotone"
+                    dataKey="baseline"
+                    name="Baseline"
+                    legendType="none"
+                    stroke="none"
+                    fill="url(#scenarioBaselineFill)"
+                    isAnimationActive
+                    animationDuration={800}
+                    animationEasing="ease-out"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="simulated"
+                    name="Simulated (Active)"
+                    legendType="none"
+                    stroke="none"
+                    fill="url(#scenarioSimulatedFill)"
+                    isAnimationActive
+                    animationDuration={900}
+                    animationEasing="ease-out"
+                  />
                   <Line
                     type="monotone"
                     dataKey="baseline"
                     name="Baseline"
-                    stroke="#64748b"
-                    strokeWidth={2}
+                    stroke="#38C9D9"
+                    strokeWidth={2.5}
                     strokeDasharray="6 4"
                     dot={false}
+                    filter="url(#scenarioCashLineGlow)"
+                    isAnimationActive
+                    animationDuration={800}
+                    animationEasing="ease-out"
                   />
                   <Line
                     type="monotone"
                     dataKey="simulated"
                     name="Simulated (Active)"
-                    stroke="#0d7480"
+                    stroke="#00D69A"
                     strokeWidth={3}
                     dot={false}
+                    activeDot={{ r: 5, strokeWidth: 2, fill: 'var(--bg-surface-strong)' }}
+                    filter="url(#scenarioCashLineGlow)"
+                    isAnimationActive
+                    animationDuration={900}
+                    animationEasing="ease-out"
                   />
                   {activePinned.map((pin, idx) => (
                     <Line
@@ -703,8 +774,19 @@ export function ScenarioLabPage({
                       stroke={pin.color}
                       strokeWidth={2}
                       dot={false}
+                      activeDot={{ r: 4, strokeWidth: 2, fill: 'var(--bg-surface-strong)' }}
+                      isAnimationActive
+                      animationDuration={900}
+                      animationEasing="ease-out"
                     />
                   ))}
+                  <Legend
+                    verticalAlign="bottom"
+                    align="right"
+                    height={34}
+                    iconSize={8}
+                    wrapperStyle={{ fontSize: 11, paddingTop: 8 }}
+                  />
                 </LineChart>
               </ResponsiveContainer>
             </div>
