@@ -166,7 +166,13 @@ export function LedgerPage({ business }: LedgerPageProps) {
       {/* Header + Opening Cash */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Ledger</h1>
+          <div className="cp-eyebrow-text flex items-center gap-2 text-xs font-medium">
+            <span className="cp-eyebrow-line" />
+            <span className="uppercase tracking-[0.18em]">Transactions</span>
+          </div>
+          <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            Transactions
+          </h1>
           <p className="text-sm text-slate-500">
             Post sales, purchases, expenses, and partial payments with server-verified balances.
           </p>

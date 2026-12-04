@@ -328,7 +328,13 @@ export function ScenarioLabPage({
       <section className="glass-panel rounded-3xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Scenario Lab</h1>
+            <div className="cp-eyebrow-text flex items-center gap-2 text-xs font-medium">
+              <span className="cp-eyebrow-line" />
+              <span className="uppercase tracking-[0.18em]">Scenario Lab</span>
+            </div>
+            <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              Scenario Lab
+            </h1>
             <p className="text-sm text-slate-500">
               Simulate changes against your live baseline without touching ledger records.
             </p>
@@ -678,9 +684,9 @@ export function ScenarioLabPage({
                       <stop offset="100%" stopColor="#38C9D9" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="scenarioSimulatedFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#00D69A" stopOpacity={0.34} />
-                      <stop offset="72%" stopColor="#00D69A" stopOpacity={0.1} />
-                      <stop offset="100%" stopColor="#00D69A" stopOpacity={0} />
+                      <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.34} />
+                      <stop offset="72%" stopColor="var(--accent)" stopOpacity={0.1} />
+                      <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
                     </linearGradient>
                     <filter id="scenarioCashLineGlow" x="-30%" y="-30%" width="160%" height="160%">
                       <feGaussianBlur stdDeviation="2" result="softGlow" />

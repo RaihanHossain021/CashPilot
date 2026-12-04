@@ -203,6 +203,7 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
           onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); setIsOpen(true) }}
           placeholder="Search anything..."
           aria-label="Search CashPilot records and pages"
+          style={{ background: 'transparent', border: 'none', boxShadow: 'none', outline: 'none' }}
           aria-expanded={Boolean(isOpen && query.trim())}
           aria-controls="cp-search-results"
           aria-activedescendant={isOpen && query.trim() && results.length ? `cp-search-result-${activeIndex}` : undefined}

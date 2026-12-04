@@ -413,6 +413,10 @@ export function DashboardPage({ onOpenScenario }: DashboardPageProps) {
 
   return (
     <div className="cp-dashboard space-y-6 cp-enter">
+      <div className="cp-eyebrow-text flex items-center gap-2 text-xs font-medium">
+        <span className="cp-eyebrow-line" />
+        <span className="uppercase tracking-[0.18em]">Dashboard</span>
+      </div>
       {/* Cash-Gap Command Banner */}
       <section className="glass-slate cp-command-banner rounded-3xl p-6 sm:p-7 text-white">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
@@ -742,20 +746,20 @@ export function DashboardPage({ onOpenScenario }: DashboardPageProps) {
                 <Bar
                   dataKey="expectedInflows"
                   name="Expected Inflows"
-                  fill="#00D69A"
+                  fill="var(--accent)"
                   radius={[4, 4, 0, 0]}
                 />
                 <Bar
                   dataKey="estimatedNet"
                   name="Estimated Daily Net"
-                  fill="#38C9D9"
+                  fill="var(--accent-secondary)"
                   radius={[4, 4, 0, 0]}
                 />
                 <Line
                   type="monotone"
                   dataKey="actualCash"
                   name="Actual Cash Balance"
-                  stroke="#00D69A"
+                  stroke="var(--accent)"
                   strokeWidth={3}
                   dot={{ r: 4, strokeWidth: 2, fill: 'var(--bg-surface-strong)' }}
                   activeDot={{ r: 5, strokeWidth: 2, fill: 'var(--bg-surface-strong)' }}
