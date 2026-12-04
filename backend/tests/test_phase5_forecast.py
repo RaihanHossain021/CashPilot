@@ -9,15 +9,13 @@ from app.models import ScheduledEvent
 from app.seed import GROCERY_DEMO_EMAIL, GROCERY_DEMO_PASSWORD
 from app.services import forecast
 from app.services.forecast import ExtraOutflowOverride, MoveOutflowOverride
+from tests.auth_helpers import register_verified_user
 
 AS_OF = dt.date(2026, 11, 28)
 
 
 def _setup_user(client: TestClient, email: str) -> tuple[dict[str, str], uuid.UUID]:
-    token = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": "password1234", "name": "Owner"},
-    ).json()["access_token"]
+    token = register_verified_user(client, email, "password1234", "Owner")["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     biz = client.post(
         "/api/v1/business",

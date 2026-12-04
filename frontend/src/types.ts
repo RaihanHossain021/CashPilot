@@ -11,6 +11,15 @@ export interface TokenResponse {
   user: UserOut;
 }
 
+export interface RegistrationCodeResponse {
+  email: string;
+  message: string;
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
 export interface BusinessOut {
   id: string;
   owner_id: string;
