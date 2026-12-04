@@ -6,7 +6,7 @@ from collections import defaultdict
 from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import HTTPException, status
-from sqlalchemy import case, func
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
@@ -223,6 +223,149 @@ def get_transaction_out(
         )
     amount_paid, returns_total, balance_due = _get_tx_settlement(db, business_id, tx)
     return _build_transaction_out(tx, amount_paid, returns_total, balance_due)
+
+
+def _average_cost_without_transaction(
+    db: Session,
+    business_id: uuid.UUID,
+    product_id: uuid.UUID,
+    excluded_transaction_id: uuid.UUID,
+) -> Decimal:
+    movements = (
+        db.query(InventoryMovement)
+        .outerjoin(Transaction, InventoryMovement.transaction_id == Transaction.id)
+        .filter(
+            InventoryMovement.business_id == business_id,
+            InventoryMovement.product_id == product_id,
+            or_(
+                InventoryMovement.transaction_id.is_(None),
+                and_(
+                    Transaction.status == "posted",
+                    Transaction.id != excluded_transaction_id,
+                ),
+            ),
+        )
+        .order_by(InventoryMovement.created_at.asc(), InventoryMovement.id.asc())
+        .all()
+    )
+
+    on_hand = ZERO
+    average_cost = ZERO
+    for movement in movements:
+        qty_delta = q4(Decimal(movement.qty_delta))
+        if movement.type in ("opening", "purchase") and qty_delta > ZERO:
+            average_cost = _compute_weighted_avg_cost(
+                on_hand=on_hand,
+                current_avg_cost=average_cost,
+                added_qty=qty_delta,
+                unit_cost=Decimal(movement.unit_cost),
+            )
+        on_hand = q4(on_hand + qty_delta)
+        if on_hand < ZERO:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This transaction cannot be voided because doing so would make stock negative in the inventory history.",
+            )
+    return average_cost
+
+
+def void_transaction(
+    db: Session,
+    business_id: uuid.UUID,
+    transaction_id: uuid.UUID,
+) -> TransactionOut:
+    """Void a transaction while preserving its record and reversing cash and stock effects."""
+    tx = (
+        db.query(Transaction)
+        .filter(Transaction.id == transaction_id, Transaction.business_id == business_id)
+        .with_for_update()
+        .first()
+    )
+    if tx is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Transaction not found in this business",
+        )
+    if tx.status == "void":
+        return get_transaction_out(db, business_id, tx.id)
+
+    has_posted_returns = (
+        db.query(Transaction.id)
+        .filter(
+            Transaction.business_id == business_id,
+            Transaction.original_transaction_id == tx.id,
+            Transaction.status == "posted",
+        )
+        .first()
+        is not None
+    )
+    if has_posted_returns:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Void linked return transactions first; this transaction's return history must be preserved.",
+        )
+
+    inventory_movements = (
+        db.query(InventoryMovement)
+        .filter(
+            InventoryMovement.business_id == business_id,
+            InventoryMovement.transaction_id == tx.id,
+        )
+        .with_for_update()
+        .all()
+    )
+    affected_product_ids = list({movement.product_id for movement in inventory_movements})
+    products = _load_locked_products(db, business_id, affected_product_ids)
+    recalculated_costs = {
+        product_id: _average_cost_without_transaction(
+            db=db,
+            business_id=business_id,
+            product_id=product_id,
+            excluded_transaction_id=tx.id,
+        )
+        for product_id in affected_product_ids
+    }
+
+    cash_movements = (
+        db.query(CashMovement)
+        .filter(
+            CashMovement.business_id == business_id,
+            CashMovement.transaction_id == tx.id,
+        )
+        .with_for_update()
+        .all()
+    )
+
+    tx.status = "void"
+    # Same-date reversals keep historical ledger snapshots consistent with the voided status.
+    for movement in inventory_movements:
+        db.add(
+            InventoryMovement(
+                business_id=business_id,
+                product_id=movement.product_id,
+                date=movement.date,
+                qty_delta=q4(-Decimal(movement.qty_delta)),
+                unit_cost=movement.unit_cost,
+                type="adjust",
+                transaction_id=tx.id,
+            )
+        )
+    for movement in cash_movements:
+        db.add(
+            CashMovement(
+                business_id=business_id,
+                date=movement.date,
+                signed_amount=q4(-Decimal(movement.signed_amount)),
+                kind="manual",
+                transaction_id=tx.id,
+                note=f"Reversal for voided transaction {tx.id}",
+            )
+        )
+    for product_id, average_cost in recalculated_costs.items():
+        products[product_id].avg_cost = average_cost
+
+    db.flush()
+    return get_transaction_out(db, business_id, tx.id)
 
 
 def _create_return_transaction(

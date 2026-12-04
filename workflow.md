@@ -45,7 +45,7 @@ CashPilot follows a **finance-first, AI-assisted** architecture where **all numb
 
 ### Checkpoint 0: Environment & Database Verification
 **How it works:**
-Backend settings are loaded from `.env` at the repo root (`ENVIRONMENT`, `DATABASE_URL`, `TEST_DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRE_HOURS`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `ADVISOR_TIMEOUT_SECONDS`, `ADVISOR_RATE_LIMIT_PER_MIN`). On FastAPI startup (`lifespan` in `backend/app/main.py`), SQLAlchemy calls `check_db_connection()` and runs `Base.metadata.create_all(bind=engine)` if PostgreSQL is reachable.
+Backend settings are loaded from `.env` at the repo root (`ENVIRONMENT`, `DATABASE_URL`, `TEST_DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRE_HOURS`, `GEMINI_API_KEY`, `GEMINI_VOICE_API_KEY`, `GEMINI_MODEL`, `ADVISOR_TIMEOUT_SECONDS`, `ADVISOR_RATE_LIMIT_PER_MIN`, `VOICE_RATE_LIMIT_PER_MIN`). The AI Advisor uses `GEMINI_API_KEY`; voice-command parsing uses `GEMINI_VOICE_API_KEY` and its own per-user rate limit. On FastAPI startup (`lifespan` in `backend/app/main.py`), SQLAlchemy calls `check_db_connection()` and runs `Base.metadata.create_all(bind=engine)` if PostgreSQL is reachable.
 
 **Manual Test Steps:**
 1. Verify PostgreSQL is running and databases (`fin_intel`, `fin_intel_test`) exist.

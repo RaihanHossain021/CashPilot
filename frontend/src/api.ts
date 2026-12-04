@@ -11,6 +11,7 @@ import type {
   PartiesBalanceResponse,
   ProductCreatePayload,
   ProductOut,
+  ProductWithInitialStockPayload,
   ProductUpdatePayload,
   PartyUpdatePayload,
   ReadinessResponse,
@@ -24,6 +25,8 @@ import type {
   TransactionCreatePayload,
   TransactionOut,
   UserOut,
+  VoiceCommandDraft,
+  VoiceCommandParseResponse,
 } from './types'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
@@ -222,6 +225,12 @@ export const api = {
       body: JSON.stringify(payload),
     })
   },
+  createProductWithInitialStock(payload: ProductWithInitialStockPayload): Promise<ProductOut> {
+    return request<ProductOut>('/api/v1/products/with-initial-stock', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
   updateProduct(productId: string, payload: ProductUpdatePayload): Promise<ProductOut> {
     return request<ProductOut>(`/api/v1/products/${productId}`, {
       method: 'PUT',
@@ -231,10 +240,19 @@ export const api = {
   deleteProduct(productId: string): Promise<{ deleted: boolean }> {
     return request<{ deleted: boolean }>(`/api/v1/products/${productId}`, { method: 'DELETE' })
   },
-  listTransactions(params?: { type?: string; unpaidOnly?: boolean }): Promise<TransactionOut[]> {
+  listTransactions(params?: {
+    type?: string
+    unpaidOnly?: boolean
+    dateFrom?: string
+    dateTo?: string
+    limit?: number
+  }): Promise<TransactionOut[]> {
     const query = new URLSearchParams()
     if (params?.type) query.set('type', params.type)
     if (params?.unpaidOnly) query.set('unpaid_only', 'true')
+    if (params?.dateFrom) query.set('date_from', params.dateFrom)
+    if (params?.dateTo) query.set('date_to', params.dateTo)
+    if (params?.limit) query.set('limit', String(params.limit))
     const qs = query.toString()
     return request<TransactionOut[]>(`/api/v1/transactions${qs ? `?${qs}` : ''}`)
   },
@@ -242,6 +260,11 @@ export const api = {
     return request<TransactionOut>('/api/v1/transactions', {
       method: 'POST',
       body: JSON.stringify(payload),
+    })
+  },
+  voidTransaction(transactionId: string): Promise<TransactionOut> {
+    return request<TransactionOut>(`/api/v1/transactions/${transactionId}/void`, {
+      method: 'POST',
     })
   },
   recordPayment(
@@ -270,10 +293,21 @@ export const api = {
       body: JSON.stringify(payload),
     })
   },
-  askAdvisor(question: string): Promise<AdvisorAskResponse> {
+  parseVoiceCommand(payload: {
+    message: string
+    language: 'en' | 'bn'
+    today: string
+    draft?: VoiceCommandDraft | null
+  }): Promise<VoiceCommandParseResponse> {
+    return request<VoiceCommandParseResponse>('/api/v1/voice/parse-command', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  askAdvisor(question: string, language: 'en' | 'bn' = 'en'): Promise<AdvisorAskResponse> {
     return request<AdvisorAskResponse>('/api/v1/advisor/ask', {
       method: 'POST',
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, language }),
     })
   },
   getAdvisorHistory(): Promise<AdvisorLogOut[]> {

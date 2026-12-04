@@ -406,12 +406,12 @@ Three minutes, using the seeded grocery shop, measured by **estimated cash gap i
 
 ## 14. Getting started
 
-**Requirements:** Python 3.11+, Node.js 20+, PostgreSQL 15+ (or a hosted instance), a Gemini API key.
+**Requirements:** Python 3.11+, Node.js 20+, PostgreSQL 15+ (or a hosted instance), Gemini API keys for the Advisor and voice assistant.
 
 ```bash
 # 1. Configuration
 cp .env.example .env
-# set DATABASE_URL, JWT_SECRET, GEMINI_API_KEY
+# set DATABASE_URL, JWT_SECRET, GEMINI_API_KEY, GEMINI_VOICE_API_KEY
 
 # 2. Backend
 cd backend
@@ -435,7 +435,10 @@ npm run dev                      # http://localhost:5173
 DATABASE_URL=postgresql://user:password@localhost:5432/fin_intel
 JWT_SECRET=change-me
 GEMINI_API_KEY=your-key
+GEMINI_VOICE_API_KEY=your-voice-key
 ```
+
+The AI Advisor uses `GEMINI_API_KEY`; voice-command parsing uses `GEMINI_VOICE_API_KEY`. Keep both keys in the backend `.env` file and restart the backend after changing them. Voice parsing has its own per-minute request limit (`VOICE_RATE_LIMIT_PER_MIN`, default `10`).
 
 Tables are created automatically on startup. There are no migrations in this version.
 

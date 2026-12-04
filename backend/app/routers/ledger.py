@@ -65,6 +65,26 @@ def create_transaction_endpoint(
         raise
 
 
+@router.post("/transactions/{transaction_id}/void", response_model=TransactionOut)
+def void_transaction_endpoint(
+    transaction_id: uuid.UUID,
+    business_id: uuid.UUID = Depends(get_current_business_id),
+    db: Session = Depends(get_db),
+) -> TransactionOut:
+    """Void a transaction and reverse its cash and inventory effects atomically."""
+    try:
+        result = ledger.void_transaction(
+            db=db,
+            business_id=business_id,
+            transaction_id=transaction_id,
+        )
+        db.commit()
+        return result
+    except Exception:
+        db.rollback()
+        raise
+
+
 @router.post(
     "/transactions/{transaction_id}/payments",
     response_model=CashMovementOut,

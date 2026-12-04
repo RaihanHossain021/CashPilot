@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { bn, useAppLanguage } from './LanguageContext'
 
 const assetPathPrefix = '/assets'
 
@@ -34,6 +35,7 @@ function stackStyle(offset: number, total: number) {
 }
 
 export default function MetricDeck({ cards }: { cards: MetricCard[] }) {
+  const { language } = useAppLanguage()
   const [active, setActive] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
   const [isDark, setIsDark] = useState(() =>
@@ -68,7 +70,7 @@ export default function MetricDeck({ cards }: { cards: MetricCard[] }) {
       className="flex flex-col items-center outline-none"
       role="region"
       aria-roledescription="carousel"
-      aria-label="Inventory metrics"
+      aria-label={bn(language, 'Inventory metrics')}
       tabIndex={0}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
@@ -91,7 +93,7 @@ export default function MetricDeck({ cards }: { cards: MetricCard[] }) {
             <article
               key={card.chip}
               aria-hidden={!isFront}
-              aria-label={`${card.caption}: ${card.value}`}
+              aria-label={`${bn(language, card.caption)}: ${card.value}`}
               className="@container absolute inset-0 overflow-clip rounded-[28px] border border-white/15 shadow-[0_24px_60px_-24px_rgba(22,35,25,0.45)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{
                 backgroundImage: card.gradient,
@@ -123,7 +125,7 @@ export default function MetricDeck({ cards }: { cards: MetricCard[] }) {
                 }}
               >
                 <p className="whitespace-nowrap text-[4.44cqw] font-medium leading-[normal]" style={{ color: ink }}>
-                  {card.chip}
+                  {bn(language, card.chip)}
                 </p>
               </div>
 
@@ -138,14 +140,14 @@ export default function MetricDeck({ cards }: { cards: MetricCard[] }) {
                 className="absolute left-[7.78%] right-[22%] top-[85.11%] truncate text-[5.56cqw] font-normal leading-[normal]"
                 style={{ color: inkSoft }}
               >
-                {card.caption}
+                {bn(language, card.caption)}
               </p>
 
               <button
                 type="button"
                 tabIndex={isFront ? 0 : -1}
                 onClick={next}
-                aria-label="Next metric"
+                aria-label={bn(language, 'Next metric')}
                 className="absolute left-[81.94%] top-[82.44%] size-[10.56cqw] cursor-pointer rounded-full transition-transform duration-200 hover:scale-110 active:scale-95"
               >
                 <img alt="" className="absolute inset-0 block size-full max-w-none" src={assets.arrowButton} />
@@ -165,14 +167,14 @@ export default function MetricDeck({ cards }: { cards: MetricCard[] }) {
         })}
       </div>
 
-      <div className="mt-7 flex items-center gap-2.5" role="tablist" aria-label="Choose metric">
+      <div className="mt-7 flex items-center gap-2.5" role="tablist" aria-label={bn(language, 'Choose metric')}>
         {cards.map((card, i) => (
           <button
             key={card.chip}
             type="button"
             role="tab"
             aria-selected={i === active}
-            aria-label={card.caption}
+            aria-label={bn(language, card.caption)}
             onClick={() => setActive(i)}
             style={{ backgroundColor: i === active ? activeDotColor : inactiveDotColor }}
             className="size-2.5 cursor-pointer rounded-full transition-colors duration-300"

@@ -326,6 +326,23 @@ def test_prompt_injection_and_out_of_scope_cases(
     assert off_topic.status_code == 200
     assert "business finances" in off_topic.json()["summary"].lower()
 
+    bangla_answer = client.post(
+        "/api/v1/advisor/ask",
+        headers=headers,
+        json={"question": "আমার নগদ কত?", "language": "bn"},
+    )
+    assert bangla_answer.status_code == 200
+    assert "নগদ" in bangla_answer.json()["summary"]
+    assert "Cash on hand" not in bangla_answer.json()["summary"]
+
+    bangla_write = client.post(
+        "/api/v1/advisor/ask",
+        headers=headers,
+        json={"question": "বিক্রয় যোগ করুন", "language": "bn"},
+    )
+    assert bangla_write.status_code == 200
+    assert "নথিভুক্ত" in bangla_write.json()["summary"]
+
     loan_q = client.post(
         "/api/v1/advisor/ask",
         headers=headers,

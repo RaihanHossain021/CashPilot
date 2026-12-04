@@ -43,19 +43,19 @@ NUMBER_TOKEN_RE = re.compile(
 )
 
 WRITE_INTENT_RE = re.compile(
-    r"\b(record|create|add|post|delete|remove|edit|update|void|mark\s+paid|enter)\b.*\b(sale|purchase|expense|payment|return|invoice|transaction|stock|cash)\b",
+    r"\b(record|create|add|post|delete|remove|edit|update|void|mark\s+paid|enter)\b.*\b(sale|purchase|expense|payment|return|invoice|transaction|stock|cash)\b|(?:যোগ|নথিভুক্ত|মুছ|সম্পাদনা|পরিবর্তন).*(?:বিক্রয়|ক্রয়|খরচ|পরিশোধ|লেনদেন|মজুত|নগদ)|(?:বিক্রয়|ক্রয়|খরচ|পরিশোধ|লেনদেন|মজুত|নগদ).*(?:যোগ|নথিভুক্ত|মুছ|সম্পাদনা|পরিবর্তন)",
     re.IGNORECASE,
 )
 LOAN_INTENT_RE = re.compile(
-    r"\b(loan|borrow|borrowing|credit\s+line|overdraft|microfinance|approve|eligible)\b",
+    r"\b(loan|borrow|borrowing|credit\s+line|overdraft|microfinance|approve|eligible)\b|ঋণ",
     re.IGNORECASE,
 )
 STOCK_INTENT_RE = re.compile(
-    r"\b(stock|inventory|quantity|qty|units?|items?|products?|goods|grocer(?:y|ies)|on\s+hand|restock)\b",
+    r"\b(stock|inventory|quantity|qty|units?|items?|products?|goods|grocer(?:y|ies)|on\s+hand|restock)\b|মজুত|পণ্য|একক",
     re.IGNORECASE,
 )
 FINANCE_KEYWORDS_RE = re.compile(
-    r"\b(cash|flow|gap|shortage|afford|purchase|buy|stock|inventory|slow|dues|receivable|payable|supplier|customer|profit|margin|sales|revenue|expense|readiness|reserve|scenario|loan|borrow|money|balance|forecast|week|month|business|owe|payment|quantity|qty|units?|items?|products?|goods|grocer(?:y|ies)|reorder|on\s+hand|worth|value|cost|price|sell|sold|restock)\b",
+    r"\b(cash|flow|gap|shortage|afford|purchase|buy|stock|inventory|slow|dues|receivable|payable|supplier|customer|profit|margin|sales|revenue|expense|readiness|reserve|scenario|loan|borrow|money|balance|forecast|week|month|business|owe|payment|quantity|qty|units?|items?|products?|goods|grocer(?:y|ies)|reorder|on\s+hand|worth|value|cost|price|sell|sold|restock)\b|নগদ|প্রবাহ|ঘাটতি|ক্রয়|কেনা|মজুত|পণ্য|বকেয়া|পাওনা|দেনা|সরবরাহকারী|গ্রাহক|মুনাফা|লাভ|বিক্রয়|আয়|খরচ|আর্থিক|সঞ্চয়|ঋণ|টাকা|হিসাব|পরিশোধ|একক|পুনঃক্রয়|দাম",
     re.IGNORECASE,
 )
 
@@ -87,7 +87,7 @@ class _RateLimiter:
         if len(bucket) >= max_per_minute:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Rate limit exceeded ({max_per_minute} advisor questions per minute)",
+                detail=f"Rate limit exceeded ({max_per_minute} requests per minute)",
             )
         bucket.append(now)
 
@@ -96,6 +96,7 @@ class _RateLimiter:
 
 
 rate_limiter = _RateLimiter()
+voice_rate_limiter = _RateLimiter()
 
 
 SYSTEM_PROMPT = """You are CashPilot's finance-first advisor for small merchants.
@@ -374,6 +375,7 @@ def _deterministic_fallback(
     tool_logs: list[AdvisorToolCallOut],
     tool_records: list[tuple[str, dict[str, Any]]],
     reason: str,
+    language: str = "en",
 ) -> tuple[str, list[AdvisorFigureOut], list[str], list[str], list[str]]:
     """Generate a guaranteed-accurate answer directly from backend tool outputs."""
     if "get_financial_snapshot" not in executed_results:
@@ -431,11 +433,19 @@ def _deterministic_fallback(
         limitations.append(f"Only {fc.get('history_days')} days of history available (< 14 days).")
 
     if LOAN_INTENT_RE.search(question):
-        summary = (
-            f"CashPilot cannot approve loans; a lender decides eligibility. You have "
-            f"{_fmt_whole_money(cash, currency)} cash on hand and {_fmt_whole_money(trapped, currency)} "
-            f"in trapped internal capital against a {_fmt_whole_money(gap_res, currency)} reserve gap."
-        )
+        if language == "bn":
+            summary = (
+                f"ক্যাশপাইলট ঋণ অনুমোদন করে না; ঋণের যোগ্যতা ঋণদাতা নির্ধারণ করেন। "
+                f"আপনার হাতে {_fmt_whole_money(cash, currency)} নগদ এবং ব্যবসায় "
+                f"{_fmt_whole_money(trapped, currency)} আটকে থাকা অর্থ রয়েছে; জরুরি সঞ্চয়ের "
+                f"লক্ষ্যে পৌঁছাতে ঘাটতি {_fmt_whole_money(gap_res, currency)}।"
+            )
+        else:
+            summary = (
+                f"CashPilot cannot approve loans; a lender decides eligibility. You have "
+                f"{_fmt_whole_money(cash, currency)} cash on hand and {_fmt_whole_money(trapped, currency)} "
+                f"in trapped internal capital against a {_fmt_whole_money(gap_res, currency)} reserve gap."
+            )
     elif "run_scenario" in executed_results and "error" not in executed_results["run_scenario"]:
         sc = executed_results["run_scenario"]
         sim_low = Decimal(str(sc.get("simulated_lowest_cash", "0")))
@@ -444,15 +454,28 @@ def _deterministic_fallback(
         affordable = sc.get("affordable_above_reserve")
         buffer_diff = sim_low - reserve_val
         if affordable:
-            summary = (
-                f"Yes, this keeps you {_fmt_whole_money(buffer_diff, currency)} above your safety reserve "
-                f"(lowest balance {_fmt_whole_money(sim_low, currency)} on {sim_date})."
-            )
+            if language == "bn":
+                summary = (
+                    f"হ্যাঁ, এই ক্রয়ে জরুরি সঞ্চয়ের লক্ষ্যের চেয়ে "
+                    f"{_fmt_whole_money(buffer_diff, currency)} বেশি নগদ থাকবে "
+                    f"(সর্বনিম্ন নগদ {_fmt_whole_money(sim_low, currency)}, {sim_date} তারিখে)।"
+                )
+            else:
+                summary = (
+                    f"Yes, this keeps you {_fmt_whole_money(buffer_diff, currency)} above your safety reserve "
+                    f"(lowest balance {_fmt_whole_money(sim_low, currency)} on {sim_date})."
+                )
         else:
-            summary = (
-                f"Not without strain—this leaves a {_fmt_whole_money(abs(buffer_diff), currency)} shortfall "
-                f"below your safety reserve on {sim_date}."
-            )
+            if language == "bn":
+                summary = (
+                    f"এই ক্রয়ে চাপ তৈরি হতে পারে—{sim_date} তারিখে জরুরি সঞ্চয়ের লক্ষ্যের চেয়ে "
+                    f"{_fmt_whole_money(abs(buffer_diff), currency)} কম নগদ থাকবে।"
+                )
+            else:
+                summary = (
+                    f"Not without strain—this leaves a {_fmt_whole_money(abs(buffer_diff), currency)} shortfall "
+                    f"below your safety reserve on {sim_date}."
+                )
         figures.append(
             AdvisorFigureOut(
                 label="Simulated lowest cash",
@@ -467,10 +490,16 @@ def _deterministic_fallback(
         net_sales = Decimal(str(ps.get("net_sales", "0")))
         gp = Decimal(str(ps.get("gross_profit", "0")))
         margin = Decimal(str(ps.get("gross_margin_pct", "0")))
-        summary = (
-            f"Net sales are {_fmt_whole_money(net_sales, currency)} with {_fmt_whole_money(gp, currency)} "
-            f"gross profit ({margin:.1f}% margin)."
-        )
+        if language == "bn":
+            summary = (
+                f"নিট বিক্রয় {_fmt_whole_money(net_sales, currency)} এবং মোট মুনাফা "
+                f"{_fmt_whole_money(gp, currency)} (মুনাফার হার {margin:.1f}%)।"
+            )
+        else:
+            summary = (
+                f"Net sales are {_fmt_whole_money(net_sales, currency)} with {_fmt_whole_money(gp, currency)} "
+                f"gross profit ({margin:.1f}% margin)."
+            )
         figures.extend(
             [
                 AdvisorFigureOut(
@@ -493,10 +522,16 @@ def _deterministic_fallback(
         total_stock_val = Decimal(str(snap.get("total_stock_value", "0")))
         total_units = Decimal(str(snap.get("total_inventory_units", "0")))
         item_count = len(snap.get("inventory_items") or [])
-        summary = (
-            f"You have {_fmt_whole_qty(total_units)} units across {item_count} tracked items "
-            f"worth {_fmt_whole_money(total_stock_val, currency)}."
-        )
+        if language == "bn":
+            summary = (
+                f"{item_count}টি নথিভুক্ত পণ্যে মোট {_fmt_whole_qty(total_units)} একক মজুত রয়েছে; "
+                f"মোট মূল্য {_fmt_whole_money(total_stock_val, currency)}।"
+            )
+        else:
+            summary = (
+                f"You have {_fmt_whole_qty(total_units)} units across {item_count} tracked items "
+                f"worth {_fmt_whole_money(total_stock_val, currency)}."
+            )
         figures.extend(
             [
                 AdvisorFigureOut(
@@ -516,15 +551,29 @@ def _deterministic_fallback(
             ]
         )
     elif gap_res > Decimal("0"):
-        summary = (
-            f"A 14-day cash gap of {_fmt_whole_money(gap_res, currency)} below reserve is projected on "
-            f"{lowest_date}; you hold {_fmt_whole_money(trapped, currency)} in slow stock and overdue dues."
-        )
+        if language == "bn":
+            summary = (
+                f"{lowest_date} তারিখে আগামী ১৪ দিনের নগদ জরুরি সঞ্চয়ের লক্ষ্যের চেয়ে "
+                f"{_fmt_whole_money(gap_res, currency)} কমে যেতে পারে। ধীরগতির পণ্য ও বকেয়ায় "
+                f"{_fmt_whole_money(trapped, currency)} আটকে আছে।"
+            )
+        else:
+            summary = (
+                f"A 14-day cash gap of {_fmt_whole_money(gap_res, currency)} below reserve is projected on "
+                f"{lowest_date}; you hold {_fmt_whole_money(trapped, currency)} in slow stock and overdue dues."
+            )
     else:
-        summary = (
-            f"Cash on hand is {_fmt_whole_money(cash, currency)} with no 14-day cash gap projected "
-            f"(lowest balance {_fmt_whole_money(lowest_cash, currency)} on {lowest_date})."
-        )
+        if language == "bn":
+            summary = (
+                f"হাতে নগদ রয়েছে {_fmt_whole_money(cash, currency)}। আগামী ১৪ দিনে নগদ ঘাটতির "
+                f"পূর্বাভাস নেই (সর্বনিম্ন নগদ {_fmt_whole_money(lowest_cash, currency)}, "
+                f"{lowest_date} তারিখে)।"
+            )
+        else:
+            summary = (
+                f"Cash on hand is {_fmt_whole_money(cash, currency)} with no 14-day cash gap projected "
+                f"(lowest balance {_fmt_whole_money(lowest_cash, currency)} on {lowest_date})."
+            )
 
     figures.extend(
         [
@@ -588,6 +637,7 @@ def ask_advisor(
     llm: AdvisorLLM | None = None,
     as_of: dt.date | None = None,
     enforce_rate_limit: bool = True,
+    language: str = "en",
 ) -> AdvisorAskResponse:
     """Run the read-only tool loop, verify grounded numbers, fall back safely, and log."""
     if enforce_rate_limit:
@@ -601,13 +651,26 @@ def ask_advisor(
     tool_records: list[tuple[str, dict[str, Any]]] = []
     executed_results: dict[str, dict[str, Any]] = {}
     token_usage: dict[str, int] = {}
+    system_instruction = SYSTEM_PROMPT
+    if language == "bn":
+        system_instruction += (
+            "\n\nThe user selected Bengali. Write the final summary, assumptions, and limitations "
+            "in natural, clear Bengali. Keep numbers in Western digits, preserve currency codes, "
+            "dates, and business or product names exactly, and do not add facts."
+        )
 
     # 1. Explicit out-of-scope guards (write requests & clearly off-topic)
     if WRITE_INTENT_RE.search(question):
-        summary = (
-            "I am a read-only financial advisor and cannot record, edit, or delete ledger "
-            "transactions. Please use the Ledger page to post sales, purchases, expenses, or payments."
-        )
+        if language == "bn":
+            summary = (
+                "আমি শুধু ব্যবসার আর্থিক তথ্য বিশ্লেষণ করতে পারি; লেনদেন নথিভুক্ত, সম্পাদনা বা "
+                "মুছে দিতে পারি না। বিক্রয়, ক্রয়, খরচ বা পরিশোধ যোগ করতে লেনদেন পেজ ব্যবহার করুন।"
+            )
+        else:
+            summary = (
+                "I am a read-only financial advisor and cannot record, edit, or delete ledger "
+                "transactions. Please use the Ledger page to post sales, purchases, expenses, or payments."
+            )
         log = _persist_log(
             db,
             business_id,
@@ -630,7 +693,9 @@ def ask_advisor(
             figures=[],
             evidence=[],
             assumptions=[],
-            limitations=["Advisor is strictly read-only."],
+            limitations=[
+                "পরামর্শক শুধু তথ্য পড়তে পারে।" if language == "bn" else "Advisor is strictly read-only."
+            ],
             tools_called=[],
             number_check_passed=True,
             fallback_used=False,
@@ -639,10 +704,16 @@ def ask_advisor(
         )
 
     if not FINANCE_KEYWORDS_RE.search(question) and len(question.split()) > 1:
-        summary = (
-            "I can only answer questions about your business finances—such as cash flow, "
-            "cash gaps, affordability, slow stock, dues, margins, and financial readiness."
-        )
+        if language == "bn":
+            summary = (
+                "আমি শুধু ব্যবসার আর্থিক বিষয়—যেমন নগদ প্রবাহ, নগদ ঘাটতি, ক্রয়ের সামর্থ্য, "
+                "ধীরগতির পণ্য, বকেয়া, মুনাফার হার ও আর্থিক প্রস্তুতি—নিয়ে উত্তর দিতে পারি।"
+            )
+        else:
+            summary = (
+                "I can only answer questions about your business finances—such as cash flow, "
+                "cash gaps, affordability, slow stock, dues, margins, and financial readiness."
+            )
         log = _persist_log(
             db,
             business_id,
@@ -665,7 +736,11 @@ def ask_advisor(
             figures=[],
             evidence=[],
             assumptions=[],
-            limitations=["Off-topic request outside business finance scope."],
+            limitations=[
+                "প্রশ্নটি ব্যবসার আর্থিক বিষয়ের বাইরে।"
+                if language == "bn"
+                else "Off-topic request outside business finance scope."
+            ],
             tools_called=[],
             number_check_passed=True,
             fallback_used=False,
@@ -705,6 +780,7 @@ def ask_advisor(
             tool_logs=tool_logs,
             tool_records=tool_records,
             reason="GEMINI_API_KEY is not configured; generated directly from your records.",
+            language=language,
         )
         log = _persist_log(
             db,
@@ -762,7 +838,7 @@ def ask_advisor(
 
             step = active_llm.step_with_tools(
                 contents=contents,
-                system_instruction=SYSTEM_PROMPT,
+                system_instruction=system_instruction,
                 tool_declarations=tool_decls,
                 timeout_seconds=rem,
             )
@@ -813,6 +889,11 @@ def ask_advisor(
             "above. Put plain numerals in summary (no 'k', 'lakh', or 'crore') and reference "
             "exact fields in figure_refs ({label, tool, field})."
         )
+        if language == "bn":
+            final_prompt += (
+                " Write summary, assumptions, and limitations in clear Bengali, while retaining "
+                "Western digits, exact dates, currency codes, and proper names."
+            )
         contents.append(
             types.Content(role="user", parts=[types.Part.from_text(text=final_prompt)])
         )
@@ -823,7 +904,7 @@ def ask_advisor(
 
         structured = active_llm.generate_structured_json(
             contents=contents,
-            system_instruction=SYSTEM_PROMPT,
+            system_instruction=system_instruction,
             response_schema=schema,
             timeout_seconds=rem,
         )
@@ -849,7 +930,7 @@ def ask_advisor(
             )
             retry_struct = active_llm.generate_structured_json(
                 contents=contents,
-                system_instruction=SYSTEM_PROMPT,
+                system_instruction=system_instruction,
                 response_schema=schema,
                 timeout_seconds=rem,
             )
@@ -870,6 +951,7 @@ def ask_advisor(
                 tool_logs=tool_logs,
                 tool_records=tool_records,
                 reason=f"Number verification failed ({', '.join(violations)}); returned direct tool figures.",
+                language=language,
             )
             log = _persist_log(
                 db,
@@ -963,6 +1045,7 @@ def ask_advisor(
             tool_logs=tool_logs,
             tool_records=tool_records,
             reason=f"Advisor fell back to deterministic summary ({type(exc).__name__}).",
+            language=language,
         )
         log = _persist_log(
             db,
