@@ -2,10 +2,15 @@ import { useMutation } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ApiError, api, setStoredToken } from '../api'
-import { RevealOnScroll } from '../components/RevealOnScroll'
 import { CursorSpotlight } from '../components/CursorSpotlight'
+import { RevealOnScroll } from '../components/RevealOnScroll'
 import type { BusinessOut, UserOut } from '../types'
-import { normalizeEmail, normalizeText, REQUIRED_TEXT_PATTERN, REQUIRED_TEXT_TITLE } from '../validation'
+import {
+  normalizeEmail,
+  normalizeText,
+  REQUIRED_TEXT_PATTERN,
+  REQUIRED_TEXT_TITLE,
+} from '../validation'
 
 interface AuthPageProps {
   needsBusinessSetup: boolean
@@ -13,6 +18,40 @@ interface AuthPageProps {
   onBusinessCreated: (biz: BusinessOut) => void
   onSignOut: () => void
 }
+
+type ScenarioPreviewKey = 'collect_dues' | 'delay_payment' | 'reorder_less' | 'planned_purchase'
+
+const SCENARIO_PREVIEWS: Array<{
+  key: ScenarioPreviewKey
+  title: string
+  desc: string
+  path: string
+}> = [
+  {
+    key: 'collect_dues',
+    title: 'Collect dues',
+    desc: 'Part of the overdue customer dues arrives earlier.',
+    path: 'M 10 38 C 70 40, 120 46, 175 62 C 225 76, 280 80, 340 60 C 395 44, 440 36, 480 34',
+  },
+  {
+    key: 'delay_payment',
+    title: 'Delay a payment',
+    desc: 'A supplier payment moves back a set number of days.',
+    path: 'M 10 38 C 80 42, 130 50, 190 54 C 245 58, 295 66, 350 56 C 405 46, 445 38, 480 35',
+  },
+  {
+    key: 'reorder_less',
+    title: 'Reorder less',
+    desc: 'The next planned reorder gets smaller.',
+    path: 'M 10 38 C 75 44, 125 56, 185 68 C 235 78, 290 72, 345 54 C 400 40, 445 35, 480 33',
+  },
+  {
+    key: 'planned_purchase',
+    title: 'Planned purchase',
+    desc: 'Test whether a new purchase keeps cash above your reserve.',
+    path: 'M 10 38 C 65 48, 120 82, 180 102 C 235 118, 290 108, 345 86 C 400 66, 445 54, 480 48',
+  },
+]
 
 export function AuthPage({
   needsBusinessSetup,
@@ -28,7 +67,13 @@ export function AuthPage({
   const [showRecovery, setShowRecovery] = useState(false)
   const [recoveryEmail, setRecoveryEmail] = useState('')
   const [recoverySubmitted, setRecoverySubmitted] = useState(false)
+  const [activeScenario, setActiveScenario] = useState<ScenarioPreviewKey>('collect_dues')
+  const [isDark, setIsDark] = useState<boolean>(
+    () => window.localStorage.getItem('cashpilot-theme') === 'dark',
+  )
+
   const recoveryInputRef = useRef<HTMLInputElement>(null)
+  const emailInputRef = useRef<HTMLInputElement>(null)
 
   // Onboarding state
   const [bizName, setBizName] = useState('')
@@ -37,10 +82,10 @@ export function AuthPage({
   const [reserve, setReserve] = useState('15000')
 
   useLayoutEffect(() => {
-    const prefersLight = window.localStorage.getItem('cashpilot-theme') === 'light'
-    document.documentElement.classList.toggle('cp-light-theme', prefersLight)
-    document.documentElement.classList.toggle('cp-dark-theme', !prefersLight)
-  }, [])
+    document.documentElement.classList.toggle('cp-dark-theme', isDark)
+    document.documentElement.classList.toggle('cp-light-theme', !isDark)
+    window.localStorage.setItem('cashpilot-theme', isDark ? 'dark' : 'light')
+  }, [isDark])
 
   useEffect(() => {
     if (!showRecovery) return
@@ -68,6 +113,17 @@ export function AuthPage({
     },
   })
 
+  const demoMutation = useMutation({
+    mutationFn: async () => {
+      const seed = await api.seedDemo()
+      return api.login({ email: seed.demo_email, password: seed.demo_password })
+    },
+    onSuccess: (res) => {
+      setStoredToken(res.access_token)
+      onAuthenticated(res.user)
+    },
+  })
+
   const businessMutation = useMutation({
     mutationFn: () =>
       api.createBusiness({
@@ -82,361 +138,915 @@ export function AuthPage({
     },
   })
 
-  const authErrorMessage = authMutation.error instanceof ApiError && authMutation.error.status === 401 && mode === 'login'
-    ? 'Invalid credentials.'
-    : authMutation.error?.message
+  const authErrorMessage =
+    authMutation.error instanceof ApiError && authMutation.error.status === 401 && mode === 'login'
+      ? 'Invalid credentials.'
+      : authMutation.error?.message
 
   if (needsBusinessSetup) {
     return (
       <main className="cp-auth-page flex items-center justify-center p-4 sm:p-6">
         <CursorSpotlight />
         <RevealOnScroll className="contents">
-        <div data-reveal className="glass-panel cp-enter w-full max-w-lg rounded-3xl p-7 sm:p-8">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#0d7480]">
-              Step 2 of 2 · Business Profile
-            </span>
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="cp-btn text-xs font-medium text-slate-500 hover:text-slate-900"
+          <div data-reveal className="glass-panel cp-enter w-full max-w-lg rounded-3xl p-7 sm:p-8">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#0d7480]">
+                Step 2 of 2 · Business Profile
+              </span>
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="cp-btn text-xs font-medium text-slate-500 hover:text-slate-900"
+              >
+                Sign out
+              </button>
+            </div>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+              Set up your business ledger
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Tell CashPilot your currency and safety reserve so forecasts flag cash gaps accurately.
+            </p>
+
+            <form
+              className="mt-6 space-y-4"
+              onInput={() => businessMutation.reset()}
+              onSubmit={(e) => {
+                e.preventDefault()
+                businessMutation.mutate()
+              }}
             >
-              Sign out
-            </button>
-          </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
-            Set up your business ledger
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Tell CashPilot your currency and safety reserve so forecasts flag cash gaps accurately.
-          </p>
-
-          <form
-            className="mt-6 space-y-4"
-            onInput={() => businessMutation.reset()}
-            onSubmit={(e) => {
-              e.preventDefault()
-              businessMutation.mutate()
-            }}
-          >
-            <label className="block text-sm">
-              <span className="font-medium text-slate-700">Business name</span>
-              <input
-                type="text"
-                required
-                  pattern={REQUIRED_TEXT_PATTERN}
-                  title={REQUIRED_TEXT_TITLE}
-                placeholder="e.g. Green Valley Grocery"
-                value={bizName}
-                onChange={(e) => setBizName(e.target.value)}
-                className="cp-input mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm"
-              />
-            </label>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">Vertical</span>
-                <select
-                  value={vertical}
-                  onChange={(e) => setVertical(e.target.value as 'grocery' | 'service' | 'other')}
-                  className="cp-input mt-1 w-full rounded-xl px-3 py-2.5 text-sm"
-                >
-                  <option value="grocery">Grocery</option>
-                  <option value="service">Service</option>
-                  <option value="other">Other</option>
-                </select>
-              </label>
-
-              <label className="block text-sm">
-                <span className="font-medium text-slate-700">Currency</span>
+                <span className="font-medium text-slate-700">Business name</span>
                 <input
                   type="text"
                   required
-                pattern={REQUIRED_TEXT_PATTERN}
-                title={REQUIRED_TEXT_TITLE}
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="cp-input mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm uppercase"
+                  pattern={REQUIRED_TEXT_PATTERN}
+                  title={REQUIRED_TEXT_TITLE}
+                  placeholder="e.g. Green Valley Grocery"
+                  value={bizName}
+                  onChange={(e) => setBizName(e.target.value)}
+                  className="cp-input mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm"
                 />
               </label>
 
-              <label className="block text-sm">
-                <span className="font-medium text-slate-700">Min cash reserve</span>
-                <input
-                  type="number"
-                  required
-                  min={0}
-                  step="0.01"
-                  value={reserve}
-                  onChange={(e) => setReserve(e.target.value)}
-                  className="cp-input mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
-                />
-              </label>
-            </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">Vertical</span>
+                  <select
+                    value={vertical}
+                    onChange={(e) => setVertical(e.target.value as 'grocery' | 'service' | 'other')}
+                    className="cp-input mt-1 w-full rounded-xl px-3 py-2.5 text-sm"
+                  >
+                    <option value="grocery">Grocery</option>
+                    <option value="service">Service</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
 
-            {businessMutation.isError && (
-              <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
-                {businessMutation.error.message}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={businessMutation.isPending}
-              className="cp-btn w-full min-h-[44px] rounded-xl bg-[#0d7480] text-white text-sm font-medium hover:bg-[#0a5c66] disabled:opacity-60"
-            >
-              {businessMutation.isPending ? 'Creating business...' : 'Create business workspace'}
-            </button>
-          </form>
-        </div>
-        </RevealOnScroll>
-      </main>
-    )
-  }
-
-  return (
-    <main className="cp-auth-page flex items-center justify-center p-4 sm:p-6">
-      <CursorSpotlight />
-        <div className="cp-auth-layout mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-4 sm:gap-5 lg:grid-cols-12">
-          <section className="cp-auth-hero cp-auth-panel-in order-2 flex flex-col rounded-[1.75rem] p-5 text-white sm:p-7 lg:order-1 lg:col-span-8 lg:p-7 xl:p-8">
-            <div className="cp-auth-brand-row flex items-center gap-2.5">
-              <span className="cp-auth-brand-mark flex h-9 w-9 items-center justify-center rounded-xl" aria-hidden="true">
-                <svg viewBox="0 0 28 28" fill="none" className="h-6 w-6">
-                  <path d="M5 18.5 11.5 12v10H5v-3.5Z" fill="currentColor" opacity=".7" />
-                  <path d="M13 11.5 19.5 5v17H13v-10.5Z" fill="currentColor" />
-                  <path d="M21 7.5 25 3.5V22h-4V7.5Z" fill="currentColor" opacity=".82" />
-                </svg>
-              </span>
-              <span className="text-lg font-semibold tracking-tight">CashPilot</span>
-            </div>
-
-            <div className="cp-auth-hero-main mt-5">
-            <div className="cp-auth-hero-copy">
-              <span className="cp-auth-eyebrow inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.13em]">
-                <span className="cp-auth-eyebrow-dot" /> CashPilot · Finance-First Copilot
-              </span>
-              <h1 className="mt-3 max-w-2xl text-[1.85rem] font-semibold leading-[1.08] tracking-tight sm:text-[2.25rem] xl:text-[2.65rem]">
-                Take Control of Your Business <span>Cash Flow.</span>
-              </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-[14px]">
-                See real cash, catch gaps early, unlock trapped stock capital.
-              </p>
-            </div>
-
-            <div className="cp-auth-visual" role="img" aria-label="Decorative illustrative cash-flow visualization">
-              <div className="cp-auth-visual-head flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-100/75">Cash-flow overview</p>
-                  <p className="mt-1 text-xs text-white/55">Illustrative analytics view</p>
-                </div>
-                <span className="cp-auth-range-chip rounded-full px-2.5 py-1 text-[10px]">14–30 day outlook</span>
-              </div>
-              <div className="cp-auth-chart mt-3">
-                <svg viewBox="0 0 680 150" preserveAspectRatio="none" role="presentation" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="authChartArea" x1="0" x2="0" y1="0" y2="1">
-                      <stop offset="0" stopColor="#00D69A" stopOpacity=".28" />
-                      <stop offset="1" stopColor="#00D69A" stopOpacity="0" />
-                    </linearGradient>
-                    <linearGradient id="authBarFill" x1="0" x2="0" y1="0" y2="1">
-                      <stop offset="0" stopColor="#50E7C1" stopOpacity=".9" />
-                      <stop offset="1" stopColor="#00A77E" stopOpacity=".25" />
-                    </linearGradient>
-                  </defs>
-                  <path className="cp-auth-chart-grid" d="M0 35H680M0 75H680M0 115H680" />
-                  <path className="cp-auth-chart-area" d="M0 112 C42 109 55 82 92 91 S145 117 184 86 S237 94 274 68 S333 85 369 62 S426 77 466 48 S520 58 555 36 S621 53 680 18 V150 H0Z" />
-                  <path className="cp-auth-chart-line" d="M0 112 C42 109 55 82 92 91 S145 117 184 86 S237 94 274 68 S333 85 369 62 S426 77 466 48 S520 58 555 36 S621 53 680 18" />
-                  <rect className="cp-auth-chart-bar" x="596" y="91" width="17" height="59" rx="5" />
-                  <rect className="cp-auth-chart-bar cp-auth-chart-bar-delay" x="623" y="68" width="17" height="82" rx="5" />
-                  <rect className="cp-auth-chart-bar cp-auth-chart-bar-delay-2" x="650" y="43" width="17" height="107" rx="5" />
-                </svg>
-              </div>
-              <div className="cp-auth-visual-foot mt-3 grid grid-cols-2 gap-2.5 sm:gap-3">
-                <div className="cp-auth-metric-chip rounded-xl px-3 py-2.5">
-                  <span className="cp-auth-metric-dot" />
-                  <span className="ml-2 text-xs font-medium text-white/85">Available cash</span>
-                  <span className="mt-1 block pl-4 text-[10px] text-white/45">Current balance overview</span>
-                </div>
-                <div className="cp-auth-metric-chip rounded-xl px-3 py-2.5">
-                  <span className="cp-auth-metric-dot cp-auth-metric-dot-cyan" />
-                  <span className="ml-2 text-xs font-medium text-white/85">Upcoming cash gaps</span>
-                  <span className="mt-1 block pl-4 text-[10px] text-white/45">Forecast from your records</span>
-                </div>
-              </div>
-            </div>
-            </div>
-
-            <div className="cp-auth-features mt-5 grid grid-cols-1 gap-2.5 sm:mt-auto sm:grid-cols-3 sm:pt-5">
-              <article className="cp-auth-feature rounded-2xl p-3.5">
-                <span className="cp-auth-feature-icon" aria-hidden="true">↗</span>
-                <h2 className="mt-2 text-xs font-semibold text-white">Cash-Flow Radar</h2>
-                <p className="mt-1 text-[10px] leading-relaxed text-white/55">14 &amp; 30-day gap detection</p>
-              </article>
-              <article className="cp-auth-feature rounded-2xl p-3.5">
-                <span className="cp-auth-feature-icon" aria-hidden="true">⌁</span>
-                <h2 className="mt-2 text-xs font-semibold text-white">Smart Forecasting</h2>
-                <p className="mt-1 text-[10px] leading-relaxed text-white/55">Flagged before borrowing</p>
-              </article>
-              <article className="cp-auth-feature rounded-2xl p-3.5">
-                <span className="cp-auth-feature-icon" aria-hidden="true">◈</span>
-                <h2 className="mt-2 text-xs font-semibold text-white">Readiness Profile</h2>
-                <p className="mt-1 text-[10px] leading-relaxed text-white/55">Transparent green / amber / red</p>
-              </article>
-            </div>
-          </section>
-
-          <section className="cp-auth-card glass-panel cp-auth-panel-in cp-auth-panel-in-delay order-1 flex flex-col rounded-[1.75rem] p-6 sm:p-7 lg:order-2 lg:col-span-4">
-            <div className="cp-auth-card-brand flex flex-col items-center text-center">
-              <span className="cp-auth-brand-mark cp-auth-brand-mark-light flex h-10 w-10 items-center justify-center rounded-xl" aria-hidden="true">
-                <svg viewBox="0 0 28 28" fill="none" className="h-6 w-6">
-                  <path d="M5 18.5 11.5 12v10H5v-3.5Z" fill="currentColor" opacity=".7" />
-                  <path d="M13 11.5 19.5 5v17H13v-10.5Z" fill="currentColor" />
-                  <path d="M21 7.5 25 3.5V22h-4V7.5Z" fill="currentColor" opacity=".82" />
-                </svg>
-              </span>
-              <span className="mt-2 text-lg font-semibold tracking-tight">CashPilot</span>
-              <p className="mt-1 text-xs text-slate-500">Your cash flow, in focus.</p>
-            </div>
-
-            <div className="cp-auth-mode-switch mt-5 flex rounded-xl p-1" aria-label="Account access">
-              <button
-                type="button"
-                aria-pressed={mode === 'login'}
-                onClick={() => { authMutation.reset(); setMode('login') }}
-                className={`cp-btn flex-1 rounded-lg py-2.5 text-xs font-semibold ${mode === 'login' ? 'cp-auth-mode-active' : ''}`}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === 'register'}
-                onClick={() => { authMutation.reset(); setMode('register') }}
-                className={`cp-btn flex-1 rounded-lg py-2.5 text-xs font-semibold ${mode === 'register' ? 'cp-auth-mode-active' : ''}`}
-              >
-                Create account
-              </button>
-            </div>
-
-            <form
-              key={mode}
-              className="cp-auth-form mt-4 space-y-3.5"
-              onInput={() => authMutation.reset()}
-              onSubmit={(e) => {
-                e.preventDefault()
-                authMutation.mutate()
-              }}
-            >
-              {mode === 'register' && (
-                <label className="block text-xs font-medium">
-                  <span>Your name</span>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">Currency</span>
                   <input
                     type="text"
                     required
                     pattern={REQUIRED_TEXT_PATTERN}
                     title={REQUIRED_TEXT_TITLE}
-                    autoComplete="name"
-                    placeholder="Your full name"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="cp-input mt-1.5 w-full rounded-xl py-3 pl-3.5 pr-3 text-sm"
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                    className="cp-input mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm uppercase"
                   />
                 </label>
-              )}
 
-              <label className="block text-xs font-medium">
-                <span>Email</span>
-                <span className="cp-auth-input-wrap mt-1.5">
-                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="3"/><path d="m3.5 5.5 6.5 5 6.5-5"/></svg>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">Min cash reserve</span>
                   <input
-                    type="email"
+                    type="number"
                     required
-                    autoComplete="email"
-                    placeholder="you@company.com"
-                    value={email}
-                    onChange={(e) => setEmail(normalizeEmail(e.target.value))}
-                    className="cp-input w-full rounded-xl py-3 pl-10 pr-3 text-sm"
+                    min={0}
+                    step="0.01"
+                    value={reserve}
+                    onChange={(e) => setReserve(e.target.value)}
+                    className="cp-input mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                   />
-                </span>
-              </label>
+                </label>
+              </div>
 
-              <label className="block text-xs font-medium">
-                <span>Password</span>
-                <span className="cp-auth-input-wrap mt-1.5">
-                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3.5" y="8.5" width="13" height="9" rx="2.5"/><path d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5m-3.5 3.5v2"/></svg>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={mode === 'register' ? 8 : 1}
-                    autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                    placeholder={mode === 'register' ? 'At least 8 characters' : 'Enter your password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="cp-input w-full rounded-xl py-3 pl-10 pr-12 text-sm"
-                  />
-                  <button
-                    type="button"
-                    className="cp-auth-password-toggle"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    aria-pressed={showPassword}
-                    onClick={() => setShowPassword((visible) => !visible)}
-                  >
-                    {showPassword ? 'Hide' : 'Show'}
-                  </button>
-                </span>
-              </label>
-
-              {mode === 'login' && (
-                <div className="flex justify-end -mt-1">
-                  <button
-                    type="button"
-                    className="cp-auth-recovery-link text-xs font-semibold"
-                    onClick={() => {
-                      setRecoveryEmail(email)
-                      setRecoverySubmitted(false)
-                      setShowRecovery(true)
-                    }}
-                  >
-                    Forgot Password?
-                  </button>
-                </div>
-              )}
-
-              {authMutation.isError && (
-                <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-700">
-                  {authErrorMessage}
+              {businessMutation.isError && (
+                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
+                  {businessMutation.error.message}
                 </p>
               )}
 
               <button
                 type="submit"
-                disabled={authMutation.isPending}
-                className="cp-btn cp-auth-submit mt-1 w-full rounded-xl py-3.5 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
+                disabled={businessMutation.isPending}
+                className="cp-btn w-full min-h-[44px] rounded-xl bg-[#0d7480] text-white text-sm font-medium hover:bg-[#0a5c66] disabled:opacity-60"
               >
-                <span>
-                  {authMutation.isPending
-                    ? 'Please wait...'
-                    : mode === 'login'
-                      ? 'Sign in to CashPilot'
-                      : 'Create your account'}
-                </span>
-                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 10h12m-5-5 5 5-5 5"/></svg>
+                {businessMutation.isPending ? 'Creating business...' : 'Create business workspace'}
               </button>
             </form>
+          </div>
+        </RevealOnScroll>
+      </main>
+    )
+  }
 
-          </section>
+  // Theme tokens matching the Figma Make Light & Dark screenshots
+  const t = isDark
+    ? {
+        bg: '#0E1A11',
+        card: '#152418',
+        cardAlt: '#192B1D',
+        border: '#263B2A',
+        ink: '#F2F6EE',
+        muted: '#99AA9B',
+        accent: '#8BD763',
+        accentInk: '#0F1B12',
+        accentSoft: 'rgba(139, 215, 99, 0.14)',
+        indigo: '#8EA2F6',
+        amber: '#E4894D',
+        periwinkle: '#8F96D8',
+        sageBar: '#5C8F50',
+        inputBg: '#101D13',
+        pillBg: '#0E1A11',
+        navBg: 'rgba(14, 26, 17, 0.88)',
+      }
+    : {
+        bg: '#EEF3E4',
+        card: '#F7FAF0',
+        cardAlt: '#E6EDD9',
+        border: '#D5DFC6',
+        ink: '#162319',
+        muted: '#526356',
+        accent: '#266D3E',
+        accentInk: '#FFFFFF',
+        accentSoft: '#DDE9D2',
+        indigo: '#3A549C',
+        amber: '#B85A21',
+        periwinkle: '#B7BCEE',
+        sageBar: '#BBDCA0',
+        inputBg: '#F9FBF5',
+        pillBg: '#E6EDD9',
+        navBg: 'rgba(238, 243, 228, 0.9)',
+      }
+
+  const scrollToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const activeScenarioObj =
+    SCENARIO_PREVIEWS.find((s) => s.key === activeScenario) ?? SCENARIO_PREVIEWS[0]
+
+  return (
+    <div
+      style={{ backgroundColor: t.bg, color: t.ink }}
+      className="min-h-screen transition-colors duration-200"
+    >
+      {/* Top Navbar */}
+      <header
+        style={{ backgroundColor: t.navBg, borderColor: t.border }}
+        className="sticky top-0 z-30 border-b backdrop-blur-md"
+      >
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
+          <a href="#access" className="flex items-center gap-2.5">
+            <span
+              style={{ backgroundColor: t.accentSoft, color: t.accent }}
+              className="flex h-8 w-8 items-center justify-center rounded-lg"
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+                <rect x="4" y="13" width="4" height="7" rx="1" opacity="0.65" />
+                <rect x="10" y="8" width="4" height="12" rx="1" opacity="0.85" />
+                <rect x="16" y="4" width="4" height="16" rx="1" />
+              </svg>
+            </span>
+            <span className="text-base font-bold tracking-tight">CashPilot</span>
+          </a>
+
+          <nav className="hidden md:flex items-center gap-7 text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => scrollToSection('how-it-works')}
+              style={{ color: t.muted }}
+              className="hover:opacity-100 opacity-90 transition-opacity"
+            >
+              How it works
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('cash-picture')}
+              style={{ color: t.muted }}
+              className="hover:opacity-100 opacity-90 transition-opacity"
+            >
+              Cash picture
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('scenarios')}
+              style={{ color: t.muted }}
+              className="hover:opacity-100 opacity-90 transition-opacity"
+            >
+              Scenarios
+            </button>
+          </nav>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={() => setIsDark((d) => !d)}
+              style={{ borderColor: t.border, backgroundColor: t.card, color: t.ink }}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors"
+            >
+              {isDark ? (
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-4 w-4">
+                  <circle cx="10" cy="10" r="3.5" />
+                  <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" strokeLinecap="round" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-4 w-4">
+                  <path d="M16.5 12.2A6.5 6.5 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7Z" strokeLinejoin="round" />
+                </svg>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login')
+                scrollToSection('access')
+                window.setTimeout(() => emailInputRef.current?.focus(), 250)
+              }}
+              style={{ backgroundColor: t.accent, color: t.accentInk }}
+              className="rounded-lg px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-90"
+            >
+              Sign in
+            </button>
+          </div>
         </div>
-        {showRecovery && createPortal(
-          <div className="cp-recovery-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowRecovery(false) }}>
-            <section className="cp-recovery-dialog" role="dialog" aria-modal="true" aria-labelledby="cp-recovery-title">
+      </header>
+
+      {/* Hero + Access Section */}
+      <section id="access" className="mx-auto max-w-6xl px-5 py-10 lg:py-14">
+        <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+          {/* Left Hero Column */}
+          <div className="lg:col-span-7 flex flex-col justify-between gap-6">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
+                <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
+                <span>The cash-flow workspace</span>
+              </div>
+
+              <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight leading-[1.06]">
+                Know where your <br />
+                <span style={{ color: t.accent }}>cash is going.</span>
+              </h1>
+
+              <p style={{ color: t.muted }} className="max-w-lg text-sm sm:text-base leading-relaxed">
+                Track what comes in and goes out, see cash gaps early, and find money tied up in
+                stock before you borrow.
+              </p>
+            </div>
+
+            {/* Illustrative Forecast Card (Previous Cash-flow overview style) */}
+            <div
+              style={{ backgroundColor: t.card, borderColor: t.border }}
+              className="rounded-2xl border p-5 sm:p-6"
+              role="img"
+              aria-label="Illustrative cash-flow analytics overview"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p
+                    style={{ color: t.accent }}
+                    className="text-[11px] font-semibold uppercase tracking-[0.14em]"
+                  >
+                    Cash-flow overview
+                  </p>
+                  <p style={{ color: t.muted }} className="mt-0.5 text-xs">
+                    Illustrative analytics view
+                  </p>
+                </div>
+                <span
+                  style={{ borderColor: t.border, backgroundColor: t.accentSoft, color: t.accent }}
+                  className="rounded-full border px-3 py-1 text-[11px] font-medium"
+                >
+                  14–30 day outlook
+                </span>
+              </div>
+
+              <div className="mt-4">
+                <svg
+                  viewBox="0 0 680 150"
+                  preserveAspectRatio="none"
+                  className="w-full h-28 sm:h-32 overflow-visible"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <linearGradient id="authOverviewArea" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stopColor={t.accent} stopOpacity="0.28" />
+                      <stop offset="100%" stopColor={t.accent} stopOpacity="0" />
+                    </linearGradient>
+                    <linearGradient id="authOverviewBar" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stopColor={t.accent} stopOpacity="0.88" />
+                      <stop offset="100%" stopColor={t.accent} stopOpacity="0.25" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M0 35H680M0 75H680M0 115H680"
+                    stroke={t.border}
+                    strokeWidth="1"
+                    fill="none"
+                  />
+                  <path
+                    d="M0 112 C42 109 55 82 92 91 S145 117 184 86 S237 94 274 68 S333 85 369 62 S426 77 466 48 S520 58 555 36 S621 53 680 18 V150 H0Z"
+                    fill="url(#authOverviewArea)"
+                  />
+                  <path
+                    d="M0 112 C42 109 55 82 92 91 S145 117 184 86 S237 94 274 68 S333 85 369 62 S426 77 466 48 S520 58 555 36 S621 53 680 18"
+                    fill="none"
+                    stroke={t.accent}
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                  />
+                  <rect x="596" y="91" width="17" height="59" rx="5" fill="url(#authOverviewBar)" />
+                  <rect x="623" y="68" width="17" height="82" rx="5" fill="url(#authOverviewBar)" />
+                  <rect x="650" y="43" width="17" height="107" rx="5" fill="url(#authOverviewBar)" />
+                </svg>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div
+                  style={{ backgroundColor: t.inputBg, borderColor: t.border }}
+                  className="rounded-xl border px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      style={{ backgroundColor: t.accent }}
+                      className="inline-block h-2 w-2 rounded-full"
+                    />
+                    <span className="text-xs font-semibold">Available cash</span>
+                  </div>
+                  <p style={{ color: t.muted }} className="mt-1 pl-4 text-[11px]">
+                    Current balance overview
+                  </p>
+                </div>
+                <div
+                  style={{ backgroundColor: t.inputBg, borderColor: t.border }}
+                  className="rounded-xl border px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      style={{ backgroundColor: t.indigo }}
+                      className="inline-block h-2 w-2 rounded-full"
+                    />
+                    <span className="text-xs font-semibold">Upcoming cash gaps</span>
+                  </div>
+                  <p style={{ color: t.muted }} className="mt-1 pl-4 text-[11px]">
+                    Forecast from your records
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Sign-in / Create Account Card */}
+          <div className="lg:col-span-5 flex flex-col">
+            <div
+              style={{ backgroundColor: t.card, borderColor: t.border }}
+              className="flex flex-1 flex-col justify-between rounded-2xl border p-6 sm:p-7"
+            >
+              <div
+                style={{ backgroundColor: t.accentSoft, color: t.accent }}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg"
+              >
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4">
+                  <rect x="4.5" y="9" width="11" height="8" rx="2" />
+                  <path d="M7 9V6.5a3 3 0 0 1 6 0V9" />
+                </svg>
+              </div>
+
+              <h2 className="mt-4 text-xl font-bold tracking-tight">
+                {mode === 'login' ? 'Welcome back' : 'Create your account'}
+              </h2>
+              <p style={{ color: t.muted }} className="mt-1 text-xs">
+                {mode === 'login'
+                  ? 'Sign in to your CashPilot workspace.'
+                  : 'Start tracking cash, stock, and supplier dues.'}
+              </p>
+
+              {/* Segmented Toggle */}
+              <div
+                style={{ backgroundColor: t.pillBg }}
+                className="mt-5 grid grid-cols-2 rounded-xl p-1"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login')
+                    authMutation.reset()
+                  }}
+                  style={
+                    mode === 'login'
+                      ? { backgroundColor: t.card, color: t.ink }
+                      : { color: t.muted }
+                  }
+                  className="rounded-lg py-2 text-xs font-semibold transition-colors shadow-xs"
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('register')
+                    authMutation.reset()
+                  }}
+                  style={
+                    mode === 'register'
+                      ? { backgroundColor: t.card, color: t.ink }
+                      : { color: t.muted }
+                  }
+                  className="rounded-lg py-2 text-xs font-semibold transition-colors shadow-xs"
+                >
+                  Create account
+                </button>
+              </div>
+
+              <form
+                className="mt-5 space-y-4"
+                onInput={() => authMutation.reset()}
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  authMutation.mutate()
+                }}
+              >
+                {mode === 'register' && (
+                  <label className="block text-xs font-medium">
+                    <span>Your name</span>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Tariq Rahman"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      style={{
+                        backgroundColor: t.inputBg,
+                        borderColor: t.border,
+                        color: t.ink,
+                      }}
+                      className="mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none"
+                    />
+                  </label>
+                )}
+
+                <label className="block text-xs font-medium">
+                  <span>Email address</span>
+                  <input
+                    ref={emailInputRef}
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder="you@company.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    style={{
+                      backgroundColor: t.inputBg,
+                      borderColor: t.border,
+                      color: t.ink,
+                    }}
+                    className="mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none"
+                  />
+                </label>
+
+                <label className="block text-xs font-medium">
+                  <span>Password</span>
+                  <div
+                    style={{
+                      backgroundColor: t.inputBg,
+                      borderColor: t.border,
+                    }}
+                    className="mt-1.5 flex items-center rounded-xl border px-3.5"
+                  >
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={mode === 'register' ? 8 : 1}
+                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      style={{ color: t.ink }}
+                      className="w-full bg-transparent py-2.5 text-sm focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      style={{ color: t.muted }}
+                      className="ml-2 shrink-0 text-xs font-medium hover:opacity-100"
+                    >
+                      {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                </label>
+
+                {mode === 'login' && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecoveryEmail(email)
+                        setRecoverySubmitted(false)
+                        setShowRecovery(true)
+                      }}
+                      style={{ color: t.accent }}
+                      className="text-xs font-medium hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                )}
+
+                {authMutation.isError && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-500"
+                  >
+                    {authErrorMessage}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={authMutation.isPending}
+                  style={{ backgroundColor: t.accent, color: t.accentInk }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
+                >
+                  <span>
+                    {authMutation.isPending
+                      ? 'Please wait...'
+                      : mode === 'login'
+                        ? 'Sign in'
+                        : 'Create account'}
+                  </span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </form>
+
+              <div style={{ borderColor: t.border }} className="mt-5 border-t pt-4">
+                <button
+                  type="button"
+                  onClick={() => demoMutation.mutate()}
+                  disabled={demoMutation.isPending}
+                  style={{ borderColor: t.border, color: t.muted }}
+                  className="w-full rounded-xl border py-2.5 text-xs font-medium transition-colors hover:opacity-100 disabled:opacity-50"
+                >
+                  {demoMutation.isPending
+                    ? 'Loading FreshBasket Mart demo...'
+                    : 'Load FreshBasket Mart Demo'}
+                </button>
+                {demoMutation.isError && (
+                  <p className="mt-2 text-xs text-red-500">{demoMutation.error.message}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 2: How it works */}
+      <section
+        id="how-it-works"
+        style={{ borderColor: t.border }}
+        className="mx-auto max-w-6xl border-t px-5 py-16"
+      >
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-5 space-y-4">
+            <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
+              <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
+              <span>How it works</span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+              From your daily records to a decision.
+            </h2>
+            <p style={{ color: t.muted }} className="text-sm leading-relaxed">
+              Three steps, all based on the records you enter. Nothing is guessed.
+            </p>
+          </div>
+
+          <div style={{ borderColor: t.border }} className="lg:col-span-7 divide-y border-t border-b">
+            <div style={{ borderColor: t.border }} className="grid grid-cols-12 gap-4 py-6">
+              <div className="col-span-2 text-2xl font-bold tabular-nums" style={{ color: t.accent }}>
+                01
+              </div>
+              <div className="col-span-10 space-y-1.5">
+                <h3 className="text-base font-semibold">Record</h3>
+                <p className="text-sm">
+                  Log sales, purchases, expenses, returns and partial payments as they happen.
+                </p>
+                <p style={{ color: t.muted }} className="text-xs">
+                  Credit sales stay as money customers owe until they are paid.
+                </p>
+              </div>
+            </div>
+
+            <div style={{ borderColor: t.border }} className="grid grid-cols-12 gap-4 py-6">
+              <div className="col-span-2 text-2xl font-bold tabular-nums" style={{ color: t.indigo }}>
+                02
+              </div>
+              <div className="col-span-10 space-y-1.5">
+                <h3 className="text-base font-semibold">Forecast</h3>
+                <p className="text-sm">See cash day by day for the next 7, 14 or 30 days.</p>
+                <p style={{ color: t.muted }} className="text-xs">
+                  Supplier dues, scheduled expenses and expected collections each stay labeled by
+                  source.
+                </p>
+              </div>
+            </div>
+
+            <div style={{ borderColor: t.border }} className="grid grid-cols-12 gap-4 py-6">
+              <div className="col-span-2 text-2xl font-bold tabular-nums" style={{ color: t.amber }}>
+                03
+              </div>
+              <div className="col-span-10 space-y-1.5">
+                <h3 className="text-base font-semibold">Decide</h3>
+                <p className="text-sm">
+                  Find out when cash falls below your reserve, why, and what can close the gap.
+                </p>
+                <p style={{ color: t.muted }} className="text-xs">
+                  Cash already inside the business, such as overdue dues and slow stock, is checked
+                  before any borrowing.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3: Cash picture */}
+      <section
+        id="cash-picture"
+        style={{ borderColor: t.border }}
+        className="mx-auto max-w-6xl border-t px-5 py-16"
+      >
+        <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
+              <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
+              <span>Cash picture</span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+              A profitable shop can still run out of cash.
+            </h2>
+          </div>
+          <p style={{ color: t.muted }} className="lg:col-span-5 text-sm leading-relaxed">
+            CashPilot separates the money you have from the money that is promised, owed or sitting
+            on a shelf.
+          </p>
+        </div>
+
+        {/* Proportional 4-segment bar */}
+        <div className="mt-10 space-y-2">
+          <div className="grid grid-cols-12 gap-1.5 h-16">
+            <div
+              style={{ backgroundColor: t.accent }}
+              className="col-span-4 rounded-lg"
+              title="Cash on hand"
+            />
+            <div
+              style={{ backgroundColor: t.sageBar }}
+              className="col-span-3 rounded-lg"
+              title="Customers owe you"
+            />
+            <div
+              style={{
+                backgroundImage: `repeating-linear-gradient(-45deg, ${t.amber}55, ${t.amber}55 6px, ${t.amber}22 6px, ${t.amber}22 12px)`,
+              }}
+              className="col-span-3 rounded-lg"
+              title="Tied up in slow stock"
+            />
+            <div
+              style={{ backgroundColor: t.periwinkle }}
+              className="col-span-2 rounded-lg"
+              title="You owe suppliers"
+            />
+          </div>
+          <p style={{ color: t.muted }} className="text-right text-[11px]">
+            Illustrative proportions
+          </p>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-1.5">
+            <div style={{ backgroundColor: t.accent }} className="h-[2px] w-full" />
+            <h3 className="pt-2 text-sm font-semibold">Cash on hand</h3>
+            <p style={{ color: t.muted }} className="text-xs">
+              Money you can spend today.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div style={{ backgroundColor: t.sageBar }} className="h-[2px] w-full" />
+            <h3 className="pt-2 text-sm font-semibold">Customers owe you</h3>
+            <p style={{ color: t.muted }} className="text-xs">
+              Revenue that is not cash until it is collected.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div style={{ backgroundColor: t.amber }} className="h-[2px] w-full" />
+            <h3 className="pt-2 text-sm font-semibold">Tied up in slow stock</h3>
+            <p style={{ color: t.muted }} className="text-xs">
+              Capital you can release by reordering less.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div style={{ backgroundColor: t.indigo }} className="h-[2px] w-full" />
+            <h3 className="pt-2 text-sm font-semibold">You owe suppliers</h3>
+            <p style={{ color: t.muted }} className="text-xs">
+              Payments already committed, with due dates.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 4: Scenario lab */}
+      <section
+        id="scenarios"
+        style={{ borderColor: t.border }}
+        className="mx-auto max-w-6xl border-t px-5 py-16"
+      >
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-5 space-y-5">
+            <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
+              <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
+              <span>Scenario lab</span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+              Test a decision before you make it.
+            </h2>
+            <p style={{ color: t.muted }} className="text-sm leading-relaxed">
+              Each scenario changes one thing, reruns the same forecast, and shows how much the cash
+              gap shrinks.
+            </p>
+
+            <div style={{ borderColor: t.border }} className="divide-y border-t border-b">
+              {SCENARIO_PREVIEWS.map((sc) => {
+                const selected = sc.key === activeScenario
+                return (
+                  <button
+                    key={sc.key}
+                    type="button"
+                    onClick={() => setActiveScenario(sc.key)}
+                    style={{
+                      borderColor: t.border,
+                      backgroundColor: selected ? t.accentSoft : 'transparent',
+                    }}
+                    className="grid w-full grid-cols-12 gap-3 px-2 py-3.5 text-left transition-colors"
+                  >
+                    <span className="col-span-5 text-xs font-semibold">{sc.title}</span>
+                    <span style={{ color: t.muted }} className="col-span-7 text-xs">
+                      {sc.desc}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 space-y-5">
+            <div
+              style={{ backgroundColor: t.card, borderColor: t.border }}
+              className="rounded-2xl border p-6"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold">{activeScenarioObj.title}</h3>
+                  <p style={{ color: t.muted }} className="text-xs">
+                    Baseline compared with the scenario
+                  </p>
+                </div>
+                <span
+                  style={{ borderColor: t.border, color: t.muted }}
+                  className="rounded-md border px-2.5 py-1 text-[11px] font-medium"
+                >
+                  Illustrative
+                </span>
+              </div>
+
+              <div className="mt-5">
+                <svg viewBox="0 0 490 130" className="w-full h-36 overflow-visible">
+                  {[25, 55, 85, 115].map((y) => (
+                    <line
+                      key={y}
+                      x1="10"
+                      y1={y}
+                      x2="480"
+                      y2={y}
+                      stroke={t.border}
+                      strokeWidth="1"
+                    />
+                  ))}
+                  {/* Minimum reserve */}
+                  <line
+                    x1="10"
+                    y1="78"
+                    x2="480"
+                    y2="78"
+                    stroke={t.amber}
+                    strokeWidth="1.5"
+                    strokeDasharray="4 4"
+                  />
+                  {/* Baseline curve */}
+                  <path
+                    d="M 10 38 C 80 46, 130 58, 175 74 C 225 94, 275 114, 330 100 C 390 86, 435 72, 480 68"
+                    fill="none"
+                    stroke={t.indigo}
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                  {/* Active scenario curve */}
+                  <path
+                    d={activeScenarioObj.path}
+                    fill="none"
+                    stroke={t.accent}
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-5 text-[11px]">
+                <span className="flex items-center gap-2" style={{ color: t.muted }}>
+                  <span style={{ backgroundColor: t.accent }} className="inline-block h-[2px] w-3.5" />
+                  With scenario
+                </span>
+                <span className="flex items-center gap-2" style={{ color: t.muted }}>
+                  <span
+                    style={{ borderColor: t.amber }}
+                    className="inline-block w-3.5 border-t-2 border-dashed"
+                  />
+                  Minimum reserve
+                </span>
+                <span className="flex items-center gap-2" style={{ color: t.muted }}>
+                  <span style={{ backgroundColor: t.indigo }} className="inline-block h-[2px] w-3.5" />
+                  Baseline
+                </span>
+              </div>
+            </div>
+
+            <blockquote
+              style={{ borderColor: t.amber }}
+              className="border-l-2 pl-4 text-sm sm:text-base font-medium leading-relaxed"
+            >
+              The system calculates every number. The AI advisor only explains the results and cites
+              where they come from.
+            </blockquote>
+          </div>
+        </div>
+      </section>
+
+      {/* Password Recovery Modal */}
+      {showRecovery &&
+        createPortal(
+          <div
+            className="cp-recovery-overlay"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setShowRecovery(false)
+            }}
+          >
+            <section
+              className="cp-recovery-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="cp-recovery-title"
+            >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <span className="cp-recovery-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 11a8 8 0 1 1 2.4 5.7M4 16v-5h5m3-7v6l4 2"/></svg></span>
-                  <h2 id="cp-recovery-title" className="mt-4 text-xl font-semibold">Reset your password</h2>
-                  <p className="mt-1.5 text-sm text-slate-500">Enter the email address associated with your CashPilot account.</p>
+                  <span className="cp-recovery-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <path d="M4 11a8 8 0 1 1 2.4 5.7M4 16v-5h5m3-7v6l4 2" />
+                    </svg>
+                  </span>
+                  <h2 id="cp-recovery-title" className="mt-4 text-xl font-semibold">
+                    Reset your password
+                  </h2>
+                  <p className="mt-1.5 text-sm text-slate-500">
+                    Enter the email address associated with your CashPilot account.
+                  </p>
                 </div>
-                <button type="button" className="cp-recovery-close" aria-label="Close password recovery" onClick={() => setShowRecovery(false)}>×</button>
+                <button
+                  type="button"
+                  className="cp-recovery-close"
+                  aria-label="Close password recovery"
+                  onClick={() => setShowRecovery(false)}
+                >
+                  ×
+                </button>
               </div>
-              <form className="mt-5 space-y-4" onSubmit={(event) => { event.preventDefault(); setRecoveryEmail(normalizeEmail(recoveryEmail)); setRecoverySubmitted(true) }}>
+              <form
+                className="mt-5 space-y-4"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  setRecoveryEmail(normalizeEmail(recoveryEmail))
+                  setRecoverySubmitted(true)
+                }}
+              >
                 <label className="block text-xs font-medium">
                   <span>Email address</span>
                   <input
@@ -446,22 +1056,37 @@ export function AuthPage({
                     autoComplete="email"
                     placeholder="you@company.com"
                     value={recoveryEmail}
-                    onChange={(event) => { setRecoveryEmail(normalizeEmail(event.target.value)); setRecoverySubmitted(false) }}
+                    onChange={(event) => {
+                      setRecoveryEmail(normalizeEmail(event.target.value))
+                      setRecoverySubmitted(false)
+                    }}
                     className="cp-input mt-1.5 w-full rounded-xl px-3.5 py-3 text-sm"
                   />
                 </label>
                 {recoverySubmitted && (
                   <p role="status" className="cp-recovery-demo-note rounded-xl p-3 text-sm">
-                    Password reset functionality is currently in demo mode. Email delivery is not configured yet.
+                    Password reset functionality is currently in demo mode. Email delivery is not
+                    configured yet.
                   </p>
                 )}
-                <button type="submit" className="cp-btn cp-auth-submit w-full rounded-xl py-3 text-sm font-semibold">Send Reset Link</button>
-                <button type="button" className="cp-recovery-back w-full py-1 text-sm font-semibold" onClick={() => setShowRecovery(false)}>Return to Sign In</button>
+                <button
+                  type="submit"
+                  className="cp-btn cp-auth-submit w-full rounded-xl py-3 text-sm font-semibold"
+                >
+                  Send Reset Link
+                </button>
+                <button
+                  type="button"
+                  className="cp-recovery-back w-full py-1 text-sm font-semibold"
+                  onClick={() => setShowRecovery(false)}
+                >
+                  Return to Sign In
+                </button>
               </form>
             </section>
           </div>,
           document.body,
         )}
-    </main>
+    </div>
   )
 }
