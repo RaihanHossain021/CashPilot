@@ -244,7 +244,7 @@
 }
 
 .cp-advisor-welcome-copy h2 strong {
-  color: #e5ffb8;
+  color: var(--accent);
   font-size: 1.18em;
   font-weight: 800;
 }
@@ -373,12 +373,6 @@
   background: var(--bg-surface);
 }
 
-.cp-advisor-chat-main:has(.cp-advisor-welcome) {
-  --ink: #f1faf4;
-  --ink-muted: #d2eadb;
-  background: linear-gradient(110deg, #07864d, #25a667);
-}
-
 :root.cp-light-theme .cp-advisor-composer {
   --ink: #162319;
   --ink-muted: #526356;
@@ -483,7 +477,7 @@
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .cp-advisor-page {
     height: calc(100dvh - 7rem);
     gap: 0;
@@ -573,5 +567,32 @@
   .cp-advisor-send {
     width: 2.75rem;
     height: 2.75rem;
+  }
+}
+
+/* The chat can be narrow on tablets even when the viewport is wide. */
+@container (max-width: 560px) {
+  .cp-advisor-welcome {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 0.75rem;
+    padding-inline: 0.75rem;
+    text-align: center;
+  }
+
+  .cp-advisor-welcome-copy {
+    margin-inline: auto;
+  }
+
+  .cp-advisor-welcome-copy > p {
+    margin-inline: auto;
+  }
+
+  .cp-advisor-benefits {
+    justify-content: center;
+  }
+
+  .cp-advisor-welcome-art svg {
+    width: min(52cqw, 12rem, 35cqh);
   }
 }

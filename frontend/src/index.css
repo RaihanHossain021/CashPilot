@@ -665,7 +665,7 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   .cp-header-actions { grid-column: 2; grid-row: 1; gap: 0.35rem; }
   .cp-business-summary { grid-column: 1 / -1; grid-row: 2; justify-self: start; text-align: left; }
   .cp-business-meta { justify-content: flex-start; }
-  .cp-workspace { display: block; padding-inline: 0.75rem; }
+  .cp-workspace { padding-inline: 0.75rem; }
   .cp-workspace-main { padding-top: 1rem; }
   .cp-dashboard > section:nth-of-type(2) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cp-auth-layout { gap: 1rem; }
@@ -682,7 +682,7 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   .cp-header-actions { position: relative; grid-column: 1; grid-row: 2; justify-self: stretch; justify-content: flex-start; }
   .cp-global-search-open { right: auto; left: 0; }
   .cp-business-summary { grid-column: 1; grid-row: 3; justify-self: start; }
-  .cp-workspace { padding-bottom: 6rem; }
+  .cp-workspace { display: block; padding-bottom: 6rem; }
   .cp-sidebar,
   .cp-sidebar.cp-sidebar-collapsed {
     position: fixed;
