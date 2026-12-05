@@ -371,6 +371,7 @@ export const api = {
     language: 'en' | 'bn'
     today: string
     draft?: VoiceCommandDraft | null
+    pending_field?: string | null
   }): Promise<VoiceCommandParseResponse> {
     return request<VoiceCommandParseResponse>('/api/v1/voice/parse-command', {
       method: 'POST',

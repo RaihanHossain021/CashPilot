@@ -20,7 +20,8 @@ import type {
   TransactionCreatePayload,
   VoiceCommandDraft,
 } from '../types'
-import { bn, localizeUnit, localizeUnitText, useAppLanguage } from './LanguageContext'
+import { bn, localizeUnit, localizeUnitText, normalizeDigits, useAppLanguage } from './LanguageContext'
+import { parseSpokenNumber } from '../voiceNumbers'
 
 interface SpeechRecognitionEventLike extends Event {
   results: ArrayLike<ArrayLike<{ transcript: string }>>
@@ -122,6 +123,18 @@ function decimalText(value: string | null | undefined, fallback = '0'): string {
   return (value ?? fallback).replace(/,/g, '').trim()
 }
 
+function missingProductFields(command: VoiceCommandDraft, name: string | null, withStock: boolean): string[] {
+  return [
+    ...(!name ? ['name'] : []),
+    ...(!command.sku ? ['new_sku'] : []),
+    ...(!withStock && !command.product_kind ? ['product_kind'] : []),
+    ...(!command.unit ? ['unit'] : []),
+    ...(command.reorder_level == null ? ['reorder_level'] : []),
+    ...(command.sale_price == null ? ['sale_price'] : []),
+    ...(command.avg_cost == null ? ['avg_cost'] : []),
+  ]
+}
+
 function createVoiceSku(): string {
   const suffix = typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID().replace(/-/g, '').slice(0, 8)
@@ -148,6 +161,7 @@ function parseNumericAnswer(value: string): string | null {
     return '0'
   }
   const matches = asciiDigits.match(/-?\d[\d,]*(?:\.\d+)?/g) ?? []
+  if (!matches.length) return parseSpokenNumber(cleaned)
   if (matches.length !== 1) return null
   const numericValue = Number(matches[0].replace(/,/g, ''))
   return Number.isFinite(numericValue) && numericValue >= 0 ? String(numericValue) : null
@@ -171,6 +185,8 @@ function mergePendingAnswer(
   if (!Number.isInteger(itemIndex) || itemIndex < 0) return null
   const text = cleanTextAnswer(answer)
   if (!text) return null
+  const value = normalizeDigits(text).trim().replace(/[.!?।]+$/, '').toLowerCase()
+  const skip = /^(skip|none|no|no thanks|বাদ|এড়িয়ে যান|নেই|না)$/.test(value)
 
   const updateItem = (
     updates: Partial<VoiceCommandDraft['items'][number]>,
@@ -181,16 +197,20 @@ function mergePendingAnswer(
     return { ...draft, items }
   }
 
-  if (['sale_price', 'avg_cost', 'item_quantity', 'item_unit_cost', 'item_unit_price', 'paid_amount', 'expense_amount', 'discount', 'target_amount'].includes(baseField)) {
+  if (['sale_price', 'avg_cost', 'item_quantity', 'item_unit_cost', 'item_unit_price', 'paid_amount', 'expense_amount', 'discount', 'target_amount', 'reorder_level', 'opening_quantity'].includes(baseField)) {
     const numericValue = parseNumericAnswer(text)
     if (numericValue === null) return null
     switch (baseField) {
+      case 'opening_quantity':
+        return Number(numericValue) > 0 ? updateItem({ product_name: draft.name, qty: numericValue }) : { ...draft, no_opening_stock: true }
+      case 'reorder_level':
+        return { ...draft, reorder_level: numericValue }
       case 'sale_price':
         return { ...draft, sale_price: numericValue }
       case 'avg_cost':
         return { ...draft, avg_cost: numericValue }
       case 'item_quantity':
-        return updateItem({ qty: numericValue })
+        return Number(numericValue) > 0 ? updateItem({ qty: numericValue }) : null
       case 'item_unit_cost':
         return draft.entity === 'transaction' && draft.transaction_type === 'purchase'
           ? updateItem({ unit_price: numericValue })
@@ -209,6 +229,31 @@ function mergePendingAnswer(
   }
 
   switch (baseField) {
+    case 'phone': {
+      if (skip) return { ...draft, phone: '' }
+      const phone = value.replace(/[\s()-]/g, '')
+      return /^\+?\d+$/.test(phone) && phone.length <= 50 ? { ...draft, phone } : null
+    }
+    case 'notes':
+      return { ...draft, notes: skip ? '' : text }
+    case 'optional_party':
+      return { ...draft, party_name: skip ? '' : text }
+    case 'product_kind':
+      if (/^(goods?|product|পণ্য)$/.test(value)) return { ...draft, product_kind: 'goods' }
+      if (/^(services?|সেবা|সার্ভিস)$/.test(value)) return { ...draft, product_kind: 'service' }
+      return null
+    case 'date':
+    case 'due_date': {
+      if (baseField === 'due_date' && skip) return { ...draft, due_date: '' }
+      const iso = /^(today|আজ|আজকে)$/.test(value) ? localDate() : value
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null
+      const date = new Date(iso + 'T00:00:00Z')
+      if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso) return null
+      if (baseField === 'due_date' && draft.date && iso < draft.date) return null
+      return { ...draft, [baseField]: iso }
+    }
+    case 'new_sku':
+      return { ...draft, sku: skip ? createVoiceSku() : text }
     case 'name':
       return { ...draft, name: text }
     case 'target_name':
@@ -265,7 +310,11 @@ function commandErrorText(error: unknown, language: 'en' | 'bn'): string {
 }
 
 function looksLikeNewVoiceCommand(message: string): boolean {
-  return /^(?:add\b|create\b|remove\b|delete\b|record\b|log\b|void\b|update\b|change\b|যোগ|নতুন|তৈরি|মুছ|বাদ|রেকর্ড|বাতিল)/i.test(message.trim())
+  return /^(?:(?:i (?:want|need) to|please)\s+)?(?:add\b|create\b|remove\b|delete\b|record\b|log\b|enter\b|start\b|void\b|update\b|change\b|যোগ|নতুন|তৈরি|মুছ|রেকর্ড|বাতিল)/i.test(message.trim())
+}
+
+function hasLabeledProductDetails(message: string): boolean {
+  return /\b(?:sku|(?:customer )?selling price|(?:default )?supplier cost|low[- ]stock(?: alert)?(?: limit)?|reorder level|(?:starting|opening) stock)\b|\b(?:name|unit|price|cost|category|quantity)\s*(?:is\b|[:=])|বিক্রয়মূল্য|বিক্রির দাম|ক্রয়মূল্য|সরবরাহকারী খরচ|সতর্কসীমা|প্রারম্ভিক মজুত/u.test(normalizeKey(message))
 }
 
 export function VoiceAssistant({
@@ -280,6 +329,8 @@ export function VoiceAssistant({
   const [isListening, setIsListening] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [question, setQuestion] = useState('')
+  const [retryCommand, setRetryCommand] = useState(false)
+  const sessionRef = useRef(0)
   const [voiceError, setVoiceError] = useState('')
   const [assistantResponse, setAssistantResponse] = useState('')
   const [draft, setDraft] = useState<VoiceCommandDraft | null>(null)
@@ -311,6 +362,12 @@ export function VoiceAssistant({
     synthesis.speak(utterance)
   }, [language])
 
+  useEffect(() => {
+    if (pendingAction && isOpen) {
+      speakAssistantResponse(bn(language, 'Review the details and confirm or cancel.', 'বিবরণ দেখে নিশ্চিত করুন অথবা বাতিল করুন।'))
+    }
+  }, [isOpen, language, pendingAction, speakAssistantResponse])
+
   const appendMessage = useCallback((role: 'user' | 'assistant', text: string) => {
     if (role === 'assistant') {
       setAssistantResponse(text)
@@ -319,6 +376,9 @@ export function VoiceAssistant({
   }, [speakAssistantResponse])
 
   const closeAssistant = useCallback(() => {
+    sessionRef.current++
+    setRetryCommand(false)
+    setVoiceError('')
     const recognition = recognitionRef.current
     recognitionRef.current = null
     greetingRef.current?.pause()
@@ -391,9 +451,18 @@ export function VoiceAssistant({
   const questionForMissingFields = (fields: string[]): string => {
     const prompts: Record<string, string> = {
       name: bn(language, 'What is the name?', 'নামটি কী?'),
+      phone: bn(language, 'What is the phone number? Say or type the digits, or say “skip”.', 'ফোন নম্বরটি কত? নম্বরটি বলুন বা লিখুন, অথবা “বাদ” বলুন।'),
+      new_sku: bn(language, 'What SKU should I use? Say “skip” to generate one.', 'পণ্যের SKU কী? স্বয়ংক্রিয় কোডের জন্য “বাদ” বলুন।'),
+      product_kind: bn(language, 'Is this goods or a service?', 'এটি পণ্য নাকি সেবা?'),
+      reorder_level: bn(language, 'What is the low-stock alert limit?', 'কম মজুতের সতর্কসীমা কত?'),
+      opening_quantity: bn(language, 'How much opening stock should I add? Say zero for none.', 'শুরুতে কত মজুত যোগ করব? না থাকলে শূন্য বলুন।'),
+      date: bn(language, 'What is the record date? Say “today” or enter YYYY-MM-DD.', 'কোন তারিখে নথিভুক্ত করব? “আজ” বলুন বা YYYY-MM-DD লিখুন।'),
+      due_date: bn(language, 'When is the balance due? Enter YYYY-MM-DD or say “skip” for the standard due date.', 'বাকি টাকা পরিশোধের তারিখ YYYY-MM-DD লিখুন। স্বাভাবিক সময়সীমার জন্য “বাদ” বলুন।'),
+      notes: bn(language, 'Any notes for this transaction? Say “skip” if there are none.', 'লেনদেনের কোনো নোট আছে? না থাকলে “বাদ” বলুন।'),
+      optional_party: bn(language, 'What is the customer or supplier name? Say “skip” for an unnamed cash transaction.', 'গ্রাহক বা সরবরাহকারীর নাম কী? নাম ছাড়া নগদ লেনদেন হলে “বাদ” বলুন।'),
       unit: bn(language, 'What unit do you sell or count it in, such as kg, litre, or piece?', 'পণ্যটি কোন এককে বিক্রি বা গণনা করেন—কেজি, লিটার, নাকি পিস?'),
-      sale_price: bn(language, 'What is the selling price?', 'বিক্রয়মূল্য কত?'),
-      avg_cost: bn(language, 'What is the cost per unit?', 'প্রতি এককের ক্রয়মূল্য কত?'),
+      sale_price: bn(language, 'What is the customer selling price per unit?', 'গ্রাহকের জন্য প্রতি এককের বিক্রয়মূল্য কত?'),
+      avg_cost: bn(language, 'What is the default supplier cost per unit for this product?', 'এই পণ্যের ডিফল্ট সরবরাহকারী খরচ প্রতি এককে কত?'),
       sku: bn(language, 'What is the product SKU?', 'পণ্যের SKU কোডটি কী?'),
       target_name: bn(language, 'What is the exact name of the record?', 'রেকর্ডটির সঠিক নাম কী?'),
       transaction_details: bn(language, 'Which transaction do you mean? Tell me its date, amount, type, or related name.', 'কোন লেনদেনটি বোঝাচ্ছেন? তারিখ, পরিমাণ, ধরন অথবা সংশ্লিষ্ট নাম বলুন।'),
@@ -401,15 +470,15 @@ export function VoiceAssistant({
       unsupported_transaction_type: bn(language, 'Voice entry for returns is not supported yet. I can still find and void an existing return transaction.', 'ফেরত লেনদেন কণ্ঠে যোগ করা এখনো সমর্থিত নয়। তবে আগের ফেরত লেনদেন খুঁজে বাতিল করা যাবে।'),
       item_product_name: bn(language, 'Which product is this for?', 'কোন পণ্যের জন্য?'),
       item_quantity: bn(language, 'What quantity should I record?', 'কত পরিমাণ নথিভুক্ত করব?'),
-      item_unit_cost: bn(language, 'What is the supplier cost per unit for this stock?', 'এই পণ্যের প্রতি এককের ক্রয়মূল্য কত?'),
-      item_unit_price: bn(language, 'What is the price per unit?', 'প্রতি এককের দাম কত?'),
+      item_unit_cost: bn(language, 'What is the supplier purchase cost per unit for this stock?', 'এই মজুতের প্রতি এককের সরবরাহকারী ক্রয়মূল্য কত?'),
+      item_unit_price: bn(language, 'What is the customer selling price per unit for this sale?', 'এই বিক্রয়ে গ্রাহকের জন্য প্রতি এককের মূল্য কত?'),
       paid_amount: bn(language, 'How much was paid now? Say the amount, including zero if it was not paid.', 'এখন কত টাকা পরিশোধ হয়েছে? পরিশোধ না হলে শূন্য বলুন।'),
       expense_amount: bn(language, 'What is the expense amount?', 'খরচের পরিমাণ কত?'),
       discount: bn(language, 'What discount should I record? Say zero if there was no discount.', 'কত টাকা ছাড় নথিভুক্ত করব? ছাড় না থাকলে শূন্য বলুন।'),
       one_stock_item: bn(language, 'Please add opening stock for one product at a time.', 'একবারে একটি পণ্যের প্রারম্ভিক মজুত যোগ করুন।'),
       party_name: bn(language, 'Who was the customer or supplier?', 'গ্রাহক বা সরবরাহকারীর নাম কী?'),
     }
-    const questions =     fields.map((field) => prompts[field.split(':')[0]]).filter(Boolean)
+    const questions = fields.map((field) => prompts[field.split(':')[0]]).filter(Boolean)
     return questions.length
       ? questions.join(' ')
       : bn(language, 'Please tell me a little more about the command.', 'কমান্ডটি সম্পর্কে আরেকটু বলুন।')
@@ -422,6 +491,8 @@ export function VoiceAssistant({
       return false
     }
     const answerableFields = new Set([
+      'phone', 'new_sku', 'product_kind', 'reorder_level', 'opening_quantity',
+      'date', 'due_date', 'notes', 'optional_party',
       'name',
       'unit',
       'sale_price',
@@ -456,6 +527,7 @@ export function VoiceAssistant({
   ): Promise<{ party: CustomerOut | SupplierOut | null; ambiguous: boolean }> => {
     const parties = type === 'customer' ? await api.listCustomers() : await api.listSuppliers()
     let matches = parties.filter((party) => normalizeKey(party.name) === normalizeKey(name))
+    if (!matches.length) matches = parties.filter((party) => party.phone && normalizeDigits(party.phone) === normalizeDigits(name))
     if (phone) {
       const byPhone = parties.filter((party) => normalizeKey(party.phone ?? '') === normalizeKey(phone))
       const refined = matches.filter((party) => normalizeKey(party.phone ?? '') === normalizeKey(phone))
@@ -471,6 +543,19 @@ export function VoiceAssistant({
       return { party: null, ambiguous: true }
     }
     return { party: matches[0] ?? null, ambiguous: false }
+  }
+
+  const nextTransactionDetail = (command: VoiceCommandDraft, balance: number): string | null => {
+    if (!command.date) return 'date'
+    if (command.discount == null) return 'discount'
+    if (command.paid_amount == null) return 'paid_amount'
+    if (command.transaction_type !== 'expense') {
+      if (balance > 0 && !command.party_name) return 'party_name'
+      if (command.party_name == null) return 'optional_party'
+    }
+    if (balance > 0 && command.due_date == null) return 'due_date'
+    if (command.notes == null) return 'notes'
+    return null
   }
 
   const stageExistingStock = async (
@@ -496,6 +581,7 @@ export function VoiceAssistant({
     }
 
     const recordAsPurchase = command.transaction_type === 'purchase' || Boolean(command.party_name)
+    if (!command.date) return requestMissingFields(['date'])
     if (!recordAsPurchase) {
       setPendingAction({
         kind: 'createStock',
@@ -510,6 +596,7 @@ export function VoiceAssistant({
       return true
     }
 
+    if (command.discount == null) return requestMissingFields(['discount'])
     if (command.paid_amount === null || command.paid_amount === undefined) {
       return requestMissingFields(['paid_amount'])
     }
@@ -519,6 +606,8 @@ export function VoiceAssistant({
     const paidAmount = Number(command.paid_amount)
     if (discount > gross) return requestMissingFields(['discount'])
     if (paidAmount > total) return requestMissingFields(['paid_amount'])
+    const detail = nextTransactionDetail(command, total - paidAmount)
+    if (detail) return requestMissingFields([detail])
 
     let supplierId: string | undefined
     if (command.party_name) {
@@ -543,7 +632,8 @@ export function VoiceAssistant({
     const payload: TransactionCreatePayload = {
       type: 'purchase',
       date: command.date || localDate(),
-      due_date: command.due_date ?? undefined,
+      due_date: command.due_date || undefined,
+      notes: command.notes || undefined,
       discount: decimalText(command.discount),
       paid_amount: decimalText(command.paid_amount),
       idempotency_key: newIdempotencyKey('voice'),
@@ -571,7 +661,7 @@ export function VoiceAssistant({
       return requestMissingFields(['one_stock_item'])
     }
     const name = (requestedName ?? item?.product_name ?? command.name ?? '').trim()
-    const unitCost = item?.unit_cost ?? item?.unit_price ?? command.avg_cost
+    const unitCost = item?.unit_cost ?? item?.unit_price
     const productKind = command.product_kind ?? 'goods'
     if (productKind !== 'goods' || command.track_inventory === false) {
       appendMessage('assistant', bn(language, 'Stock can only be added to a goods product with inventory tracking enabled.', 'শুধু মজুত-হিসাব চালু থাকা পণ্যের স্টক যোগ করা যায়।'))
@@ -580,11 +670,11 @@ export function VoiceAssistant({
 
     const recordAsPurchase = command.transaction_type === 'purchase' || Boolean(command.party_name)
     const missing = [
-      ...(!name ? ['name'] : []),
-      ...(!command.unit ? ['unit'] : []),
-      ...(command.sale_price === null || command.sale_price === undefined ? ['sale_price'] : []),
+      ...missingProductFields(command, name, true),
       ...(!item?.qty ? ['item_quantity'] : []),
       ...(unitCost === null || unitCost === undefined ? ['item_unit_cost'] : []),
+      ...(!command.date ? ['date'] : []),
+      ...(recordAsPurchase && command.discount == null ? ['discount'] : []),
       ...(recordAsPurchase && (command.paid_amount === null || command.paid_amount === undefined) ? ['paid_amount'] : []),
     ]
     if (missing.length) {
@@ -599,10 +689,10 @@ export function VoiceAssistant({
     const paidAmount = recordAsPurchase ? Number(command.paid_amount) : undefined
     if (discount > gross) return requestMissingFields(['discount'])
     if (paidAmount !== undefined && paidAmount > total) return requestMissingFields(['paid_amount'])
-    if (recordAsPurchase && paidAmount !== undefined && paidAmount < total && !command.party_name) {
-      return requestMissingFields(['party_name'])
+    if (recordAsPurchase) {
+      const detail = nextTransactionDetail(command, total - Number(paidAmount))
+      if (detail) return requestMissingFields([detail])
     }
-
     let supplierId: string | undefined
     if (command.party_name) {
       const supplier = await exactPartyMatch('supplier', command.party_name, command.phone)
@@ -629,7 +719,7 @@ export function VoiceAssistant({
       track_inventory: true,
       reorder_level: decimalText(command.reorder_level),
       sale_price: decimalText(command.sale_price),
-      avg_cost: decimalText(command.avg_cost ?? cost),
+      avg_cost: decimalText(command.avg_cost),
     }
     const payload: ProductWithInitialStockPayload = {
       product,
@@ -641,6 +731,7 @@ export function VoiceAssistant({
     }
     if (recordAsPurchase) {
       payload.paid_amount = decimalText(command.paid_amount)
+      payload.notes = command.notes || undefined
       payload.idempotency_key = newIdempotencyKey('voice')
       if (command.due_date) payload.due_date = command.due_date
     }
@@ -655,10 +746,12 @@ export function VoiceAssistant({
 
   const stageProductCommand = async (command: VoiceCommandDraft): Promise<boolean> => {
     const name = command.name ?? command.items[0]?.product_name ?? null
+    if (!name && !command.sku) return requestMissingFields(['name'])
     const products = await api.listProducts()
     let matches = name ? findProductMatches(products, name) : []
-    if (matches.length !== 1 && command.sku) {
-      const skuMatches = findProductMatches(products, command.sku)
+    if (!name && command.sku) matches = products.filter(product => normalizeKey(product.sku) === normalizeKey(command.sku!))
+    if (matches.length > 1 && command.sku) {
+      const skuMatches = matches.filter(product => normalizeKey(product.sku) === normalizeKey(command.sku!))
       if (skuMatches.length) matches = skuMatches
     }
     if (matches.length > 1) {
@@ -668,20 +761,25 @@ export function VoiceAssistant({
     }
     if (matches.length === 1) {
       const product = matches[0]
-      const item = command.items[0] ?? {}
-      return stageExistingStock({
+      if (!command.items.length) {
+        setPendingField('name')
+        appendMessage('assistant', bn(language, 'That product already exists. What is the new product name?', 'এই পণ্যটি আগে থেকেই আছে। নতুন পণ্যটির নাম কী?'))
+        return false
+      }
+      if (command.items.length > 1) return requestMissingFields(['one_stock_item'])
+      const stockDraft: VoiceCommandDraft = {
         ...command,
         entity: 'stock',
-        items: [{ ...item, product_name: product.name }],
-      }, product)
+        items: [{ ...command.items[0], product_name: product.name }],
+      }
+      setDraft(stockDraft)
+      return stageExistingStock(stockDraft, product)
     }
 
     if (command.items.length) return stageNewProductWithStock(command, name)
     const missing = [
-      ...(!name ? ['name'] : []),
-      ...(!command.unit ? ['unit'] : []),
-      ...(command.sale_price === null || command.sale_price === undefined ? ['sale_price'] : []),
-      ...(command.avg_cost === null || command.avg_cost === undefined ? ['avg_cost'] : []),
+      ...missingProductFields(command, name, false),
+      ...(command.product_kind === 'goods' && command.track_inventory !== false && !command.no_opening_stock ? ['opening_quantity'] : []),
     ]
     if (missing.length) {
       return requestMissingFields(missing)
@@ -710,12 +808,16 @@ export function VoiceAssistant({
     if (command.items.length > 1) {
       return requestMissingFields(['one_stock_item'])
     }
-    const itemName = command.sku ?? command.items[0]?.product_name ?? command.name ?? null
+    const itemName = command.items[0]?.product_name ?? command.name ?? command.sku ?? null
     if (!itemName) {
       return requestMissingFields(['item_product_name'])
     }
     const products = await api.listProducts()
-    const matches = findProductMatches(products, itemName)
+    let matches = findProductMatches(products, itemName)
+    if (matches.length > 1 && command.sku) {
+      const bySku = matches.filter(product => normalizeKey(product.sku) === normalizeKey(command.sku!))
+      if (bySku.length) matches = bySku
+    }
     if (matches.length > 1) {
       setPendingField('sku')
       appendMessage('assistant', bn(language, 'Several products match that name. Say the exact product code (SKU) to identify one.', 'এই নামে একাধিক পণ্য আছে। সঠিকটি বাছতে পণ্যের কোড (SKU) বলুন।'))
@@ -728,6 +830,7 @@ export function VoiceAssistant({
   const stageCreate = async (command: VoiceCommandDraft): Promise<boolean> => {
     if (command.entity === 'customer' || command.entity === 'supplier') {
       if (!command.name) return requestMissingFields(['name'])
+      if (command.phone == null) return requestMissingFields(['phone'])
       const existing = command.entity === 'customer'
         ? await api.listCustomers()
         : await api.listSuppliers()
@@ -739,7 +842,7 @@ export function VoiceAssistant({
         ))
         return false
       }
-      const payload = { name: command.name, phone: command.phone }
+      const payload = { name: command.name, phone: command.phone || null }
       setPendingAction(command.entity === 'customer'
         ? { kind: 'createCustomer', label: `${command.name}${command.phone ? ` · ${command.phone}` : ''}`, payload }
         : { kind: 'createSupplier', label: `${command.name}${command.phone ? ` · ${command.phone}` : ''}`, payload })
@@ -754,6 +857,8 @@ export function VoiceAssistant({
         if (command.expense_amount === null || command.expense_amount === undefined) {
           return requestMissingFields(['expense_amount'])
         }
+        if (!command.date) return requestMissingFields(['date'])
+        if (command.discount == null) return requestMissingFields(['discount'])
         if (command.paid_amount === null || command.paid_amount === undefined) {
           return requestMissingFields(['paid_amount'])
         }
@@ -763,8 +868,12 @@ export function VoiceAssistant({
         if (expenseDiscount > expenseAmount) return requestMissingFields(['discount'])
         if (paidAmount > expenseAmount - expenseDiscount) return requestMissingFields(['paid_amount'])
         const netExpense = expenseAmount - expenseDiscount
+        const detail = nextTransactionDetail(command, netExpense - paidAmount)
+        if (detail) return requestMissingFields([detail])
         const payload: TransactionCreatePayload = {
           type: 'expense',
+          notes: command.notes || undefined,
+          due_date: command.due_date || undefined,
           date: command.date || localDate(),
           expense_amount: decimalText(command.expense_amount),
           paid_amount: decimalText(command.paid_amount),
@@ -801,17 +910,15 @@ export function VoiceAssistant({
             matches.length === 0
             && command.transaction_type === 'purchase'
             && command.items.length === 1
-            && (item.unit_price !== null && item.unit_price !== undefined
-              || item.unit_cost !== null && item.unit_cost !== undefined)
           ) {
             const productDraft: VoiceCommandDraft = {
               ...command,
               action: 'create',
               entity: 'product',
               name: item.product_name,
-              avg_cost: command.avg_cost ?? item.unit_price ?? item.unit_cost,
               items: [{ ...item, unit_cost: item.unit_price ?? item.unit_cost }],
             }
+            setDraft(productDraft)
             return stageNewProductWithStock(productDraft, item.product_name)
           }
           if (matches.length) {
@@ -825,18 +932,13 @@ export function VoiceAssistant({
           return false
         }
         const product = matches[0]
-        const defaultPrice = command.transaction_type === 'sale' ? product.sale_price : product.avg_cost
         const explicitPrice = command.transaction_type === 'purchase'
           ? item.unit_price ?? item.unit_cost
           : item.unit_price
-        const hasExplicitPrice = explicitPrice !== null && explicitPrice !== undefined
-        const unitPrice = hasExplicitPrice ? decimalText(String(explicitPrice)) : defaultPrice
-        if (command.transaction_type === 'purchase' && !hasExplicitPrice) {
-          return requestMissingFields([`item_unit_cost:${itemIndex}`])
-        }
-        if (!hasExplicitPrice && Number(unitPrice) <= 0) {
-          return requestMissingFields([`item_unit_price:${itemIndex}`])
-        }
+        if (explicitPrice == null) return requestMissingFields([
+          `${command.transaction_type === 'purchase' ? 'item_unit_cost' : 'item_unit_price'}:${itemIndex}`,
+        ])
+        const unitPrice = decimalText(String(explicitPrice))
         resolvedItems.push({
           product_id: product.id,
           qty: decimalText(String(item.qty)),
@@ -846,6 +948,8 @@ export function VoiceAssistant({
         total = Math.round((total + Number(item.qty) * Number(unitPrice)) * 10000) / 10000
       }
 
+      if (!command.date) return requestMissingFields(['date'])
+      if (command.discount == null) return requestMissingFields(['discount'])
       if (command.paid_amount === null || command.paid_amount === undefined) {
         return requestMissingFields(['paid_amount'])
       }
@@ -858,6 +962,8 @@ export function VoiceAssistant({
       if (paidAmount > total) {
         return requestMissingFields(['paid_amount'])
       }
+      const detail = nextTransactionDetail(command, total - paidAmount)
+      if (detail) return requestMissingFields([detail])
 
       let partyId: string | undefined
       if (command.party_name || paidAmount < total) {
@@ -883,7 +989,8 @@ export function VoiceAssistant({
       const payload: TransactionCreatePayload = {
         type: command.transaction_type,
         date: command.date || localDate(),
-        due_date: command.due_date ?? undefined,
+        due_date: command.due_date || undefined,
+        notes: command.notes || undefined,
         discount: decimalText(command.discount),
         paid_amount: decimalText(command.paid_amount),
         idempotency_key: newIdempotencyKey('voice'),
@@ -1007,10 +1114,17 @@ export function VoiceAssistant({
   const processCommand = async (rawMessage: string) => {
     const message = rawMessage.trim()
     if (!message || isProcessing) return
-    const isIndependentCommand = Boolean(pendingField && looksLikeNewVoiceCommand(message))
+    const session = sessionRef.current
+    setRetryCommand(false)
+    const isProductDraft = draft?.entity === 'product' || draft?.entity === 'stock'
+    const isIndependentCommand = Boolean(pendingField && pendingField !== 'notes'
+      && looksLikeNewVoiceCommand(message) && !/^(বাতিল|বাতিল করুন)$/i.test(message)
+      && !/^(?:add|change|update) (?:the )?(?:sku|selling price|supplier cost|low[- ]stock|reorder level)\b/i.test(message))
+    let parserDraft: VoiceCommandDraft | null = null
+    let parserField: string | null = null
 
-    if (pendingField && draft && !looksLikeNewVoiceCommand(message)) {
-      if (/^(cancel|never mind|stop|বাতিল|থাক)$/i.test(message)) {
+    if (pendingField && draft && !isIndependentCommand) {
+      if (/^(cancel|never mind|stop|বাতিল|বাতিল করুন|থাক)$/i.test(message)) {
         setPendingField(null)
         setDraft(null)
         appendMessage('assistant', bn(language, 'Canceled. No changes were made.', 'বাতিল করা হয়েছে। কোনো পরিবর্তন করা হয়নি।'))
@@ -1018,7 +1132,16 @@ export function VoiceAssistant({
         return
       }
 
-      if (pendingField !== 'transaction_details') {
+      const updatedDraft = pendingField === 'transaction_details' ? null : mergePendingAnswer(draft, pendingField, message)
+      const useContext = pendingField === 'transaction_details' || (isProductDraft && (
+        hasLabeledProductDetails(message) || /[,;](?=\s|\p{L})/u.test(message)
+        || (/\b(?:and|with)\b| এবং | আর /iu.test(message) && /\p{N}/u.test(message))
+        || !updatedDraft
+      ))
+      if (useContext) {
+        parserDraft = draft
+        parserField = pendingField
+      } else {
         setQuestion('')
         setVoiceError('')
         setPendingAction(null)
@@ -1026,7 +1149,6 @@ export function VoiceAssistant({
         setAssistantResponse('')
         setIsProcessing(true)
         try {
-          const updatedDraft = mergePendingAnswer(draft, pendingField, message)
           if (!updatedDraft) {
             appendMessage('assistant', bn(
               language,
@@ -1040,6 +1162,11 @@ export function VoiceAssistant({
           const staged = await stageCommand(updatedDraft)
           if (staged) setPendingField(null)
         } catch (error) {
+          if (sessionRef.current !== session) return
+          setDraft(draft)
+          setPendingField(pendingField)
+          setQuestion(message)
+          setRetryCommand(true)
           showError(error)
         } finally {
           setIsProcessing(false)
@@ -1051,8 +1178,6 @@ export function VoiceAssistant({
       setDraft(null)
     }
 
-    const parserDraft = pendingField === 'transaction_details' && !isIndependentCommand ? draft : null
-    setQuestion('')
     setVoiceError('')
     setPendingAction(null)
     setDeleteChoices([])
@@ -1064,8 +1189,13 @@ export function VoiceAssistant({
         language,
         today: localDate(),
         draft: parserDraft,
+        pending_field: parserField,
       })
-      setDraft(result.draft)
+      if (sessionRef.current !== session) return
+      setQuestion('')
+      const parsedDraft = result.draft
+      setPendingField(null)
+      setDraft(parsedDraft)
       if (result.draft.action === 'unknown' || result.draft.entity === 'unknown') {
         setDraft(null)
         setPendingField(null)
@@ -1075,15 +1205,20 @@ export function VoiceAssistant({
           'যোগ বা মুছে ফেলার কমান্ডটি বুঝতে পারিনি। সংক্ষেপে বলুন, যেমন “রহিম নামে গ্রাহক যোগ করুন” বা “৫ কেজি চালের ক্রয় নথিভুক্ত করুন”।',
         ))
       } else if (result.draft.action === 'create') {
-        const staged = await stageCommand(result.draft)
+        const staged = await stageCommand(parsedDraft)
         if (staged) setPendingField(null)
       } else if (result.missing_fields.length) {
         requestMissingFields(result.missing_fields)
       } else {
-        const staged = await stageCommand(result.draft)
+        const staged = await stageCommand(parsedDraft)
         if (staged) setPendingField(null)
       }
     } catch (error) {
+      if (sessionRef.current !== session) return
+      setQuestion(message)
+      setDraft(parserDraft)
+      setPendingField(parserField)
+      setRetryCommand(true)
       showError(error)
     } finally {
       setIsProcessing(false)
@@ -1112,6 +1247,7 @@ export function VoiceAssistant({
         return
       }
       setQuestion(transcript)
+      setRetryCommand(false)
     }
     recognition.onerror = (event) => {
       const message = event.error === 'not-allowed' || event.error === 'service-not-allowed'
@@ -1147,6 +1283,27 @@ export function VoiceAssistant({
   const chooseDeleteCandidate = (choice: DeleteAction) => {
     setDeleteChoices([])
     setPendingAction(choice)
+  }
+
+  const reviewDetails = (action: PendingAction): string[] => {
+    const lines: string[] = []
+    const product = action.kind === 'createProductWithStock' ? action.payload.product
+      : action.kind === 'createProduct' ? action.payload : null
+    if (product?.track_inventory) {
+      lines.push(`${bn(language, 'Low-stock alert', 'মজুত সতর্কতা')} · ${product.reorder_level} ${localizeUnit(language, product.unit)}`)
+    }
+    if (action.kind === 'createProductWithStock') {
+      lines.push(`${action.payload.product.sku} · ${action.payload.date}`)
+      if (action.payload.record_as_purchase) lines.push(`${bn(language, 'Paid', 'পরিশোধ')} · ${action.payload.paid_amount}`)
+    }
+    if (action.kind === 'createStock') lines.push(action.payload.date)
+    if (action.kind === 'createTransaction' || (action.kind === 'createProductWithStock' && action.payload.record_as_purchase)) {
+      const { discount, due_date, notes } = action.payload
+      lines.push(`${bn(language, 'Discount', 'ছাড়')} · ${discount ?? '0'}`)
+      if (due_date) lines.push(`${bn(language, 'Due date', 'পরিশোধের তারিখ')} · ${due_date}`)
+      if (notes) lines.push(`${bn(language, 'Notes', 'নোট')} · ${notes}`)
+    }
+    return lines
   }
 
   const confirmPendingAction = async () => {
@@ -1282,6 +1439,9 @@ export function VoiceAssistant({
                       : bn(language, 'Add this record?', 'এই রেকর্ডটি যোগ করবেন?')}
                 </p>
                 <p className="text-sm text-[var(--ink)]">{localizeUnitText(language, localizeDigits(pendingAction.label, language))}</p>
+                {reviewDetails(pendingAction).map((line) => (
+                  <p key={line} className="text-xs text-[var(--ink-muted)]">{localizeDigits(line, language)}</p>
+                ))}
                 <div className="flex gap-2 pt-1">
                   <button
                     type="button"
@@ -1331,7 +1491,7 @@ export function VoiceAssistant({
                 {isListening
                   ? bn(language, 'Listening…', 'শুনছি…')
                   : speechRecognitionAvailable
-                    ? bn(language, 'Speak in Bangla or English', 'বাংলা বা ইংরেজিতে বলুন')
+                    ? bn(language, 'Speak in English, then press Send command.', 'বাংলায় বলুন, তারপর কমান্ড পাঠান চাপুন।')
                     : bn(language, 'Voice input is unavailable; type below.', 'কথা থেকে লেখা সুবিধাটি নেই; নিচে লিখুন।')}
               </span>
             </div>
@@ -1343,7 +1503,10 @@ export function VoiceAssistant({
               <textarea
                 id="voice-assistant-command"
                 value={question}
-                onChange={(event) => setQuestion(event.target.value)}
+                onChange={(event) => {
+                  setQuestion(event.target.value)
+                  setRetryCommand(false)
+                }}
                 maxLength={500}
                 rows={2}
                 disabled={isProcessing || Boolean(pendingAction) || deleteChoices.length > 0}
@@ -1352,12 +1515,14 @@ export function VoiceAssistant({
               />
               <button
                 type="submit"
-                disabled={!question.trim() || question.length > 500 || isProcessing || Boolean(pendingAction) || deleteChoices.length > 0}
+                disabled={!question.trim() || question.length > 500 || isListening || isProcessing || Boolean(pendingAction) || deleteChoices.length > 0}
                 className="cp-btn cp-advisor-primary min-h-11 w-full rounded-xl px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isProcessing
                   ? bn(language, 'Checking the command…', 'কমান্ডটি যাচাই হচ্ছে…')
-                  : bn(language, 'Send command', 'কমান্ড পাঠান')}
+                  : retryCommand
+                    ? bn(language, 'Retry command', 'কমান্ড আবার পাঠান')
+                    : bn(language, 'Send command', 'কমান্ড পাঠান')}
               </button>
             </form>
 

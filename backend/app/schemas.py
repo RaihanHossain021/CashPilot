@@ -216,6 +216,7 @@ class ProductCreate(BaseModel):
 
 
 class ProductWithInitialStockCreate(BaseModel):
+    notes: str | None = Field(default=None, max_length=2000)
     product: ProductCreate
     qty: Decimal = Field(gt=Decimal("0"))
     unit_cost: Decimal = Field(ge=Decimal("0"))
@@ -333,6 +334,8 @@ class VoiceCommandItem(BaseModel):
 
 
 class VoiceCommandDraft(BaseModel):
+    notes: str | None = Field(default=None, max_length=2000)
+    no_opening_stock: bool | None = None
     model_config = ConfigDict(extra="forbid")
 
     action: Literal["create", "delete", "unknown"] = "unknown"
@@ -374,6 +377,7 @@ class VoiceCommandParseRequest(BaseModel):
     language: Literal["en", "bn"] = "en"
     today: dt.date = Field(default_factory=dt.date.today)
     draft: VoiceCommandDraft | None = None
+    pending_field: str | None = Field(default=None, max_length=60)
 
     @field_validator("message")
     @classmethod

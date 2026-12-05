@@ -1,8 +1,12 @@
 import uuid
 from decimal import Decimal
 from typing import Any
+from unittest.mock import Mock
 
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from google.genai.errors import ServerError
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -10,6 +14,7 @@ from app.advisor.agent import rate_limiter
 from app.advisor.llm import StructuredAnswerResult
 from app.config import settings
 from app.models import CashMovement, InventoryMovement, Product, Transaction, User
+from app.schemas import VoiceCommandParseRequest
 from app.services import voice as voice_service
 from tests.auth_helpers import register_verified_user
 
@@ -64,6 +69,25 @@ def _mock_parser(
     return parser
 
 
+@pytest.mark.parametrize("recovers", [True, False])
+def test_voice_parser_retries_busy_provider_once(monkeypatch: Any, recovers: bool) -> None:
+    busy = ServerError(503, {"error": {"message": "High demand"}})
+    parsed = StructuredAnswerResult(payload={"action": "create", "entity": "customer", "name": "Sample"}, token_usage={})
+    parser = Mock()
+    parser.generate_structured_json.side_effect = [busy, parsed if recovers else busy]
+    monkeypatch.setattr(voice_service, "has_configured_voice_gemini_key", lambda: True)
+    monkeypatch.setattr(voice_service.time, "sleep", lambda seconds: None)
+    request = VoiceCommandParseRequest(message="add customer Sample")
+    if recovers:
+        assert voice_service.parse_voice_command(request, uuid.uuid4(), parser).draft.name == "Sample"
+    else:
+        with pytest.raises(HTTPException) as failure:
+            voice_service.parse_voice_command(request, uuid.uuid4(), parser)
+        assert failure.value.status_code == 503
+        assert "busy" in failure.value.detail
+    assert parser.generate_structured_json.call_count == 2
+
+
 def test_voice_parser_returns_draft_without_writing_records(
     client: TestClient,
     db_session: Session,
@@ -100,7 +124,7 @@ def test_voice_parser_returns_draft_without_writing_records(
 
     assert response.status_code == 200
     assert response.json()["draft"]["name"] == "Rice"
-    assert response.json()["missing_fields"] == []
+    assert response.json()["missing_fields"] == ["new_sku", "product_kind", "reorder_level"]
     assert '"latest_user_message": "Add rice at 55 taka"' in parser.contents[0]
     assert constructor_args == {"api_key": "test-voice-api-key"}
     assert db_session.query(Product).count() == 0
@@ -149,7 +173,70 @@ def test_voice_parser_reports_missing_product_fields(
     )
 
     assert response.status_code == 200
-    assert response.json()["missing_fields"] == ["name", "unit", "sale_price", "avg_cost"]
+    assert response.json()["missing_fields"] == ["name", "new_sku", "product_kind", "unit", "sale_price", "avg_cost", "reorder_level"]
+
+
+@pytest.mark.parametrize(("message", "entity", "kind"), [
+    ("Add a customer.", "customer", "unknown"),
+    ("নতুন গ্রাহক যোগ করুন", "customer", "unknown"),
+    ("Create a supplier", "supplier", "unknown"),
+    ("Add an inventory item", "product", "unknown"),
+    ("I want to add a product to inventory", "product", "unknown"),
+    ("Add opening stock", "stock", "unknown"),
+    ("Add starting stock", "stock", "unknown"),
+    ("Add stock from a supplier", "stock", "purchase"),
+    ("Record a sale", "transaction", "sale"),
+    ("Record an expense", "transaction", "expense"),
+    ("Add a transaction", "transaction", "unknown"),
+])
+def test_guided_start_is_available_without_gemini(message, entity, kind, monkeypatch):
+    monkeypatch.setattr(voice_service, "has_configured_voice_gemini_key", lambda: False)
+    result = voice_service.parse_voice_command(VoiceCommandParseRequest(message=message), uuid.uuid4())
+    assert (result.draft.entity, result.draft.transaction_type) == (entity, kind)
+    if entity in ("customer", "supplier"):
+        assert result.missing_fields == ["name", "phone"]
+
+
+def test_product_with_stock_still_needs_catalog_pricing_and_alert_limit(monkeypatch):
+    parser = _mock_parser(monkeypatch, {
+        "action": "create",
+        "entity": "product",
+        "name": "Rice",
+        "sku": "RICE",
+        "unit": "kg",
+        "items": [{"product_name": "Rice", "qty": "10", "unit_cost": "50"}],
+    })
+    result = voice_service.parse_voice_command(
+        VoiceCommandParseRequest(message="Add 10 kg of new Rice at a purchase cost of 50"),
+        uuid.uuid4(),
+        parser,
+    )
+    assert result.missing_fields == ["sale_price", "avg_cost", "reorder_level"]
+
+
+def test_product_followup_keeps_known_fields_when_parser_returns_only_new_details(monkeypatch):
+    parser = _mock_parser(monkeypatch, {"sale_price": "70", "avg_cost": "50", "unit": None})
+    request = VoiceCommandParseRequest(
+        message="Selling price 70 and default supplier cost 50",
+        pending_field="reorder_level",
+        draft={
+            "action": "create",
+            "entity": "product",
+            "name": "Rice",
+            "sku": "RICE",
+            "product_kind": "goods",
+            "unit": "kg",
+            "no_opening_stock": True,
+        },
+    )
+    result = voice_service.parse_voice_command(request, uuid.uuid4(), parser)
+    assert result.draft.name == "Rice"
+    assert result.draft.unit == "kg"
+    assert result.draft.no_opening_stock is True
+    assert result.draft.sale_price == Decimal("70")
+    assert result.draft.avg_cost == Decimal("50")
+    assert result.missing_fields == ["reorder_level"]
+    assert '"pending_field": "reorder_level"' in parser.contents[0]
 
 
 def test_new_product_and_initial_stock_are_created_together_and_duplicates_are_rejected(

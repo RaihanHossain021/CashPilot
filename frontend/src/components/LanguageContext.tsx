@@ -729,6 +729,7 @@ const BENGALI_TRANSLATIONS: Record<string, string> = {
   'Transaction not found in this business': 'এই ব্যবসায় লেনদেনটি পাওয়া যায়নি।',
   'Voice command parsing is not configured. Set GEMINI_VOICE_API_KEY and try again.': 'ভয়েস কমান্ড চালু করা নেই। GEMINI_VOICE_API_KEY সেট করে আবার চেষ্টা করুন।',
   'Voice command parsing is temporarily unavailable. Please try again.': 'ভয়েস কমান্ড আপাতত পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+  'The voice command service is busy. Please retry in a moment.': 'ভয়েস কমান্ড সেবা এখন ব্যস্ত। একটু পরে আবার চেষ্টা করুন।',
   "Void linked return transactions first; this transaction's return history must be preserved.": 'এই লেনদেনের ফেরত-ইতিহাস অক্ষত রাখতে আগে এর সঙ্গে যুক্ত ফেরত লেনদেন বাতিল করুন।',
   'days must be one of 7, 14, or 30': 'দিনের সংখ্যা ৭, ১৪ অথবা ৩০ হতে হবে।',
   'expense_amount is only valid for expense transactions': 'খরচের পরিমাণ শুধু খরচের লেনদেনের জন্য প্রযোজ্য।',
