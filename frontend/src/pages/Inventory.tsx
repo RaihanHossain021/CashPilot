@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { api, formatMoney, formatQty } from '../api'
+import { api, formatMoney, formatNumber, formatQty, localizeDigits } from '../api'
 import MetricDeck, { type MetricCard } from '../components/MetricDeck'
 
 const DECK_GRADIENTS = {
@@ -13,7 +13,8 @@ const DECK_GRADIENTS = {
 }
 import type { ProductOut, ProductUpdatePayload } from '../types'
 import { normalizeText, REQUIRED_TEXT_PATTERN, REQUIRED_TEXT_TITLE } from '../validation'
-import { bn, useAppLanguage } from '../components/LanguageContext'
+import { bn, localizeUnit, normalizeUnitInput, useAppLanguage } from '../components/LanguageContext'
+import { LocalizedNumberInput } from '../components/LocalizedNumberInput'
 
 type StatusFilter = 'all' | 'low' | 'slow' | 'healthy'
 
@@ -57,13 +58,13 @@ function ActionIcon({ name }: { name: 'edit' | 'delete' | 'search' | 'plus' }) {
   )
 }
 
-function formatWholeMoney(raw: string | number, currency: string): string {
+function formatWholeMoney(raw: string | number, currency: string, language: 'en' | 'bn'): string {
   const num = Number(raw)
   if (!Number.isFinite(num)) return String(raw)
   const rounded = Math.round(num)
   const sym =
     currency.toUpperCase() === 'BDT' ? '৳' : currency.toUpperCase() === 'USD' ? '$' : `${currency} `
-  const formatted = Math.abs(rounded).toLocaleString('en-US')
+  const formatted = formatNumber(Math.abs(rounded), language)
   return rounded < 0 ? `-${sym}${formatted}` : `${sym}${formatted}`
 }
 
@@ -83,6 +84,7 @@ export function InventoryPage() {
   )
   const [formTab, setFormTab] = useState<'product' | 'stock'>('product')
   const [feedback, setFeedback] = useState('')
+  const [feedbackSubject, setFeedbackSubject] = useState('')
 
   // Add product form
   const [name, setName] = useState('')
@@ -133,7 +135,8 @@ export function InventoryPage() {
     onSuccess: (created) => {
       setName('')
       setSku('')
-      setFeedback(`${created.name} added. Add starting stock to begin tracking.`)
+      setFeedback('Product added. Add starting stock to begin tracking.')
+      setFeedbackSubject(created.name)
       if (created.track_inventory) {
         setStockProdId(created.id)
         setOpeningCost(String(Number(created.avg_cost)))
@@ -156,6 +159,7 @@ export function InventoryPage() {
       setOpeningQty('')
       setOpeningCost('')
       setFeedback('Starting stock added to inventory.')
+      setFeedbackSubject('')
       void queryClient.invalidateQueries()
     },
   })
@@ -167,6 +171,7 @@ export function InventoryPage() {
       setEditingProduct(null)
       setEditForm(null)
       setFeedback('Product details updated.')
+      setFeedbackSubject('')
       void queryClient.invalidateQueries({ queryKey: ['products'] })
       void queryClient.invalidateQueries({ queryKey: ['inventory'] })
     },
@@ -177,7 +182,8 @@ export function InventoryPage() {
     onSuccess: () => {
       const deletedName = deletingProduct?.name ?? 'Product'
       setDeletingProduct(null)
-      setFeedback(`${deletedName} deleted.`)
+      setFeedback('Product deleted.')
+      setFeedbackSubject(deletedName)
       void queryClient.invalidateQueries({ queryKey: ['products'] })
       void queryClient.invalidateQueries({ queryKey: ['inventory'] })
     },
@@ -214,44 +220,44 @@ export function InventoryPage() {
   const deck: MetricCard[] = [
     {
       chip: 'Value',
-      value: formatWholeMoney(inv?.total_stock_value ?? '0', currency),
+      value: formatWholeMoney(inv?.total_stock_value ?? '0', currency, language),
       caption: 'Total stock value',
       gradient: DECK_GRADIENTS.forest,
       tone: 'light',
     },
     {
       chip: 'Idle',
-      value: formatWholeMoney(inv?.slow_stock_value_flagged ?? '0', currency),
+      value: formatWholeMoney(inv?.slow_stock_value_flagged ?? '0', currency, language),
       caption: language === 'bn'
-        ? `ধীরগতিতে বিক্রি হওয়া পণ্য · ${Number(inv?.slow_stock_pct_of_inventory ?? 0).toFixed(1)}%`
-        : `Slow-Moving Stock · ${Number(inv?.slow_stock_pct_of_inventory ?? 0).toFixed(1)}%`,
+        ? `ধীরগতিতে বিক্রি হওয়া পণ্য · ${formatNumber(Number(inv?.slow_stock_pct_of_inventory ?? 0), language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+        : `Slow-Moving Stock · ${formatNumber(Number(inv?.slow_stock_pct_of_inventory ?? 0), language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
       gradient: DECK_GRADIENTS.amber,
       tone: 'light',
     },
     {
       chip: 'Alerts',
-      value: String(lowCount),
+      value: formatNumber(lowCount, language),
       caption: language === 'bn'
-        ? `পুনঃক্রয় সীমার নিচে পণ্যের সংখ্যা: ${lowCount}`
+        ? `পুনঃক্রয় সীমার নিচে পণ্যের সংখ্যা: ${formatNumber(lowCount, language)}`
         : lowCount === 1 ? 'Item below reorder level' : 'Items below reorder level',
       gradient: DECK_GRADIENTS.sage,
       tone: 'dark',
     },
     {
       chip: 'Window',
-      value: `${inv?.velocity_window_days ?? 14}d`,
+      value: `${formatNumber(inv?.velocity_window_days ?? 14, language)}${language === 'bn' ? ' দিন' : 'd'}`,
       caption: language === 'bn'
-        ? `বিক্রির গতি · ${inv?.slow_stock_days_threshold ?? 45} দিনের বেশি হলে ধীর`
-        : `Velocity · slow at ≥ ${inv?.slow_stock_days_threshold ?? 45}d`,
+        ? `বিক্রির গতি · ${formatNumber(inv?.slow_stock_days_threshold ?? 45, language)} দিনের বেশি হলে ধীর`
+        : `Velocity · slow at ≥ ${formatNumber(inv?.slow_stock_days_threshold ?? 45, language)}d`,
       gradient: DECK_GRADIENTS.indigo,
       tone: 'light',
     },
     {
       chip: 'Units',
-      value: formatQty(String(totalUnits)),
+      value: formatQty(String(totalUnits), language),
       caption: language === 'bn'
-        ? `${items.length}টি পণ্যের মোট মজুত`
-        : `On hand across ${items.length} SKUs`,
+        ? `${formatNumber(items.length, language)}টি পণ্যের মোট মজুত`
+        : `On hand across ${formatNumber(items.length, language)} SKUs`,
       gradient: DECK_GRADIENTS.periwinkle,
       tone: 'dark',
     },
@@ -337,10 +343,10 @@ export function InventoryPage() {
           style={{ borderColor: t.accent, backgroundColor: t.accentSoft, color: t.ink }}
           className="flex items-center justify-between gap-4 rounded-2xl border px-5 py-3 text-sm"
         >
-          <span>{feedback}</span>
+          <span>{feedbackSubject ? `${localizeDigits(feedbackSubject, language)} ${bn(language, feedback)}` : bn(language, feedback)}</span>
           <button
             type="button"
-            onClick={() => setFeedback('')}
+            onClick={() => { setFeedback(''); setFeedbackSubject('') }}
             style={{ color: t.muted }}
             className="text-xs font-medium hover:opacity-100"
           >
@@ -403,6 +409,7 @@ export function InventoryPage() {
               onInput={() => {
                 createProductMutation.reset()
                 setFeedback('')
+                setFeedbackSubject('')
               }}
               onSubmit={(e: FormEvent) => {
                 e.preventDefault()
@@ -469,25 +476,30 @@ export function InventoryPage() {
                   pattern={REQUIRED_TEXT_PATTERN}
                   title={bn(language, REQUIRED_TEXT_TITLE)}
                   placeholder={bn(language, 'Unit type (e.g., pcs, kg)')}
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
+                  list="inventory-unit-suggestions"
+                  value={localizeUnit(language, unit)}
+                  onChange={(e) => setUnit(normalizeUnitInput(language, e.target.value))}
                   style={inputStyle}
                   className="w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none"
                 />
+                <datalist id="inventory-unit-suggestions">
+                  {['pcs', 'kg', 'g', 'liter', 'ml', 'box', 'pack', 'bottle', 'dozen'].map((suggestion) => (
+                    <option key={suggestion} value={localizeUnit(language, suggestion)} />
+                  ))}
+                </datalist>
               </label>
 
               <label className="block sm:col-span-2">
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
                   {bn(language, 'Low-Stock Alert Limit')}
                 </span>
-                <input
-                  type="number"
+                <LocalizedNumberInput
                   required
                   min="0"
                   step="1"
                   placeholder={bn(language, 'Low-Stock Alert Limit')}
                   value={reorderLevel}
-                  onChange={(e) => setReorderLevel(e.target.value)}
+                  onValueChange={setReorderLevel}
                   style={inputStyle}
                   className="w-full rounded-xl border px-3.5 py-2.5 text-sm tabular-nums focus:outline-none"
                 />
@@ -497,14 +509,13 @@ export function InventoryPage() {
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
                   {bn(language, 'Customer selling price')}
                 </span>
-                <input
-                  type="number"
+                <LocalizedNumberInput
                   required
                   min="0"
                   step="0.01"
                   placeholder={bn(language, 'Customer selling price')}
                   value={salePrice}
-                  onChange={(e) => setSalePrice(e.target.value)}
+                  onValueChange={setSalePrice}
                   style={inputStyle}
                   className="w-full rounded-xl border px-3.5 py-2.5 text-sm tabular-nums focus:outline-none"
                 />
@@ -514,14 +525,13 @@ export function InventoryPage() {
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
                   {bn(language, 'Default supplier cost')}
                 </span>
-                <input
-                  type="number"
+                <LocalizedNumberInput
                   required
                   min="0"
                   step="0.01"
                   placeholder={bn(language, 'Default supplier cost')}
                   value={avgCost}
-                  onChange={(e) => setAvgCost(e.target.value)}
+                  onValueChange={setAvgCost}
                   style={inputStyle}
                   className="w-full rounded-xl border px-3.5 py-2.5 text-sm tabular-nums focus:outline-none"
                 />
@@ -530,7 +540,7 @@ export function InventoryPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 sm:col-span-6">
                 <p style={{ color: t.muted }} className="text-xs">
                   {salePrice && avgCost && Number(salePrice) > 0
-                    ? `${bn(language, 'Estimated margin')}: ${(((Number(salePrice) - Number(avgCost)) / Number(salePrice)) * 100).toFixed(1)}%`
+                    ? `${bn(language, 'Estimated margin')}: ${formatNumber(((Number(salePrice) - Number(avgCost)) / Number(salePrice)) * 100, language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
                     : bn(language, 'Margin is calculated from selling price and cost.')}
                 </p>
                 <button
@@ -545,7 +555,7 @@ export function InventoryPage() {
 
               {createProductMutation.isError && (
                 <p role="alert" className="text-xs text-red-500 sm:col-span-6">
-                  {createProductMutation.error.message}
+                  {bn(language, createProductMutation.error.message)}
                 </p>
               )}
             </form>
@@ -572,7 +582,7 @@ export function InventoryPage() {
                   <option value="">{bn(language, 'Select product...')}</option>
                   {trackedProducts.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.sku})
+                      {localizeDigits(p.name, language)} ({localizeDigits(p.sku, language)})
                     </option>
                   ))}
                 </select>
@@ -582,14 +592,13 @@ export function InventoryPage() {
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
                   {bn(language, 'Quantity on hand')}
                 </span>
-                <input
-                  type="number"
+                <LocalizedNumberInput
                   required
                   min="0.0001"
                   step="any"
                   placeholder={bn(language, 'Quantity on hand')}
                   value={openingQty}
-                  onChange={(e) => setOpeningQty(e.target.value)}
+                  onValueChange={setOpeningQty}
                   style={inputStyle}
                   className="w-full rounded-xl border px-3.5 py-2.5 text-sm tabular-nums focus:outline-none"
                 />
@@ -599,14 +608,13 @@ export function InventoryPage() {
                 <span style={{ color: t.muted }} className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider">
                   {bn(language, 'Supplier purchase cost (per unit)')}
                 </span>
-                <input
-                  type="number"
+                <LocalizedNumberInput
                   required
                   min="0"
                   step="0.01"
                   placeholder={bn(language, 'Supplier purchase cost (per unit)')}
                   value={openingCost}
-                  onChange={(e) => setOpeningCost(e.target.value)}
+                  onValueChange={setOpeningCost}
                   style={inputStyle}
                   className="w-full rounded-xl border px-3.5 py-2.5 text-sm tabular-nums focus:outline-none"
                 />
@@ -615,7 +623,7 @@ export function InventoryPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 sm:col-span-2">
                 <p style={{ color: t.muted }} className="text-xs" role="status">
                   {openingQty && openingCost
-                    ? `${bn(language, 'Adds')} ${formatMoney(Number(openingQty) * Number(openingCost), currency)} ${bn(language, 'to stock value')}`
+                    ? `${bn(language, 'Adds')} ${formatMoney(Number(openingQty) * Number(openingCost), currency, language)} ${bn(language, 'to stock value')}`
                     : bn(language, 'Costs blend into the weighted average.')}
                 </p>
                 <button
@@ -630,7 +638,7 @@ export function InventoryPage() {
 
               {openingStockMutation.isError && (
                 <p role="alert" className="text-xs text-red-500 sm:col-span-2">
-                  {openingStockMutation.error.message}
+                  {bn(language, openingStockMutation.error.message)}
                 </p>
               )}
             </form>
@@ -730,25 +738,25 @@ export function InventoryPage() {
                     className="transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
                   >
                     <td className="px-6 py-3.5">
-                      <p className="font-semibold">{item.name}</p>
+                      <p className="font-semibold">{localizeDigits(item.name, language)}</p>
                       <p style={{ color: t.muted }} className="text-xs">
-                        {item.sku}
+                        {localizeDigits(item.sku, language)}
                       </p>
                     </td>
                     <td className="px-4 py-3.5 text-right tabular-nums">
-                      {formatQty(item.on_hand_qty)} {item.unit}
+                      {formatQty(item.on_hand_qty, language)} {localizeUnit(language, item.unit)}
                     </td>
                     <td style={{ color: t.muted }} className="px-4 py-3.5 text-right tabular-nums">
-                      {formatMoney(item.avg_cost, currency)}
+                      {formatMoney(item.avg_cost, currency, language)}
                     </td>
                     <td className="px-4 py-3.5 text-right tabular-nums font-semibold">
-                      {formatMoney(item.stock_value, currency)}
+                      {formatMoney(item.stock_value, currency, language)}
                     </td>
                     <td style={{ color: t.muted }} className="px-4 py-3.5 text-right tabular-nums">
-                      {formatQty(item.daily_velocity)}/d
+                      {formatQty(item.daily_velocity, language)}/{language === 'bn' ? bn(language, 'per day') : 'd'}
                     </td>
                     <td className="px-4 py-3.5 text-right tabular-nums">
-                      {item.days_of_stock ? `${formatQty(item.days_of_stock)} ${bn(language, 'days')}` : bn(language, 'No sales')}
+                      {item.days_of_stock ? `${formatQty(item.days_of_stock, language)} ${bn(language, 'days')}` : bn(language, 'No sales')}
                     </td>
                     <td className="px-4 py-3.5 text-right space-x-1">
                       {item.slow_stock && (
@@ -843,7 +851,7 @@ export function InventoryPage() {
                 style={{ borderColor: t.border, color: t.muted }}
                 className="rounded-full border px-2.5 py-0.5"
               >
-                {s.name} ({s.sku})
+                {localizeDigits(s.name, language)} ({localizeDigits(s.sku, language)})
               </span>
             ))}
           </div>
@@ -861,7 +869,7 @@ export function InventoryPage() {
               style={{ backgroundColor: t.card, borderColor: t.border, color: t.ink }}
               className="w-full max-w-lg rounded-3xl border p-6 shadow-2xl"
             >
-              <h2 className="text-lg font-bold">{bn(language, 'Edit product')}: {editingProduct.name}</h2>
+              <h2 className="text-lg font-bold">{bn(language, 'Edit product')}: {localizeDigits(editingProduct.name, language)}</h2>
               <form
                 className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"
                 onSubmit={(e) => {
@@ -905,23 +913,28 @@ export function InventoryPage() {
                   <input
                     type="text"
                     required
-                    value={editForm.unit}
-                    onChange={(e) => setEditForm({ ...editForm, unit: e.target.value })}
+                    list="inventory-edit-unit-suggestions"
+                    value={localizeUnit(language, editForm.unit)}
+                    onChange={(e) => setEditForm({ ...editForm, unit: normalizeUnitInput(language, e.target.value) })}
                     style={inputStyle}
                     className="w-full rounded-xl border px-3 py-2 text-sm"
                   />
+                  <datalist id="inventory-edit-unit-suggestions">
+                    {['pcs', 'kg', 'g', 'liter', 'ml', 'box', 'pack', 'bottle', 'dozen'].map((suggestion) => (
+                      <option key={suggestion} value={localizeUnit(language, suggestion)} />
+                    ))}
+                  </datalist>
                 </label>
                 <label className="block text-xs">
                   <span style={{ color: t.muted }} className="block mb-1 font-medium">
                     {bn(language, 'Customer selling price')}
                   </span>
-                  <input
-                    type="number"
+                  <LocalizedNumberInput
                     required
                     min="0"
                     step="0.01"
                     value={editForm.sale_price}
-                    onChange={(e) => setEditForm({ ...editForm, sale_price: e.target.value })}
+                    onValueChange={(value) => setEditForm({ ...editForm, sale_price: value })}
                     style={inputStyle}
                     className="w-full rounded-xl border px-3 py-2 text-sm tabular-nums"
                   />
@@ -930,20 +943,19 @@ export function InventoryPage() {
                   <span style={{ color: t.muted }} className="block mb-1 font-medium">
                     {bn(language, 'Low-Stock Alert Limit')}
                   </span>
-                  <input
-                    type="number"
+                  <LocalizedNumberInput
                     required
                     min="0"
                     step="1"
                     value={editForm.reorder_level}
-                    onChange={(e) => setEditForm({ ...editForm, reorder_level: e.target.value })}
+                    onValueChange={(value) => setEditForm({ ...editForm, reorder_level: value })}
                     style={inputStyle}
                     className="w-full rounded-xl border px-3 py-2 text-sm tabular-nums"
                   />
                 </label>
                 {editProductMutation.isError && (
                   <p className="text-xs text-red-500 sm:col-span-2">
-                    {editProductMutation.error.message}
+                    {bn(language, editProductMutation.error.message)}
                   </p>
                 )}
                 <div className="flex justify-end gap-2 pt-3 sm:col-span-2">
@@ -983,12 +995,12 @@ export function InventoryPage() {
               style={{ backgroundColor: t.card, borderColor: t.border, color: t.ink }}
               className="w-full max-w-md rounded-3xl border p-6 shadow-2xl"
             >
-              <h2 className="text-lg font-bold">{bn(language, 'Delete product')}: {deletingProduct.name}?</h2>
+              <h2 className="text-lg font-bold">{bn(language, 'Delete product')}: {localizeDigits(deletingProduct.name, language)}?</h2>
               <p style={{ color: t.muted }} className="mt-2 text-xs leading-relaxed">
                 {bn(language, 'This removes the product from your catalog. Products linked to existing ledger transactions cannot be deleted.')}
               </p>
               {deleteProductMutation.isError && (
-                <p className="mt-3 text-xs text-red-500">{deleteProductMutation.error.message}</p>
+                <p className="mt-3 text-xs text-red-500">{bn(language, deleteProductMutation.error.message)}</p>
               )}
               <div className="mt-5 flex justify-end gap-2">
                 <button

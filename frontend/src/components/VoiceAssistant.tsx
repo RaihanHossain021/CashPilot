@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ApiError, api, newIdempotencyKey } from '../api'
+import { ApiError, api, formatNumber, localizeDigits, newIdempotencyKey } from '../api'
 import type {
   BusinessOut,
   CustomerOut,
@@ -20,7 +20,7 @@ import type {
   TransactionCreatePayload,
   VoiceCommandDraft,
 } from '../types'
-import { bn, useAppLanguage } from './LanguageContext'
+import { bn, localizeUnit, localizeUnitText, useAppLanguage } from './LanguageContext'
 
 interface SpeechRecognitionEventLike extends Event {
   results: ArrayLike<ArrayLike<{ transcript: string }>>
@@ -499,7 +499,7 @@ export function VoiceAssistant({
     if (!recordAsPurchase) {
       setPendingAction({
         kind: 'createStock',
-        label: `${item.qty} ${product.unit} · ${product.name} · ${unitCost} ${business.currency} / ${product.unit}`,
+        label: `${item.qty} ${localizeUnit(language, product.unit)} · ${product.name} · ${unitCost} ${business.currency} / ${localizeUnit(language, product.unit)}`,
         payload: {
           product_id: product.id,
           qty: decimalText(String(item.qty)),
@@ -556,7 +556,7 @@ export function VoiceAssistant({
     if (supplierId) payload.supplier_id = supplierId
     setPendingAction({
       kind: 'createTransaction',
-      label: `purchase · ${item.qty} × ${product.name} @ ${unitCost} · ${bn(language, 'total', 'মোট')} ${total.toFixed(2)} ${business.currency} · ${bn(language, 'paid', 'পরিশোধ')} ${payload.paid_amount}${command.party_name ? ` · ${command.party_name}` : ''} · ${payload.date}`,
+      label: `${bn(language, 'purchase')} · ${item.qty} × ${product.name} @ ${unitCost} · ${bn(language, 'total', 'মোট')} ${formatNumber(total, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${business.currency} · ${bn(language, 'paid', 'পরিশোধ')} ${payload.paid_amount}${command.party_name ? ` · ${command.party_name}` : ''} · ${payload.date}`,
       payload,
     })
     return true
@@ -647,7 +647,7 @@ export function VoiceAssistant({
     if (supplierId) payload.supplier_id = supplierId
     setPendingAction({
       kind: 'createProductWithStock',
-      label: `${name} · ${qty} ${product.unit} @ ${cost} · ${bn(language, 'selling', 'বিক্রয়')} ${product.sale_price} ${business.currency}/${product.unit}${command.party_name ? ` · ${command.party_name}` : ''}`,
+      label: `${name} · ${qty} ${localizeUnit(language, product.unit)} @ ${cost} · ${bn(language, 'selling', 'বিক্রয়')} ${product.sale_price} ${business.currency}/${localizeUnit(language, product.unit)}${command.party_name ? ` · ${command.party_name}` : ''}`,
       payload,
     })
     return true
@@ -700,7 +700,7 @@ export function VoiceAssistant({
     }
     setPendingAction({
       kind: 'createProduct',
-      label: `${payload.name} · ${payload.sku} · ${payload.kind} · ${payload.sale_price} ${business.currency}/${payload.unit} · ${payload.avg_cost} ${business.currency} cost · ${payload.track_inventory ? 'stock tracked' : 'no stock tracking'}`,
+      label: `${payload.name} · ${payload.sku} · ${bn(language, payload.kind)} · ${payload.sale_price} ${business.currency}/${localizeUnit(language, payload.unit)} · ${payload.avg_cost} ${business.currency} ${bn(language, 'cost')} · ${bn(language, payload.track_inventory ? 'stock tracked' : 'no stock tracking')}`,
       payload,
     })
     return true
@@ -772,7 +772,7 @@ export function VoiceAssistant({
         }
         setPendingAction({
           kind: 'createTransaction',
-          label: `${bn(language, 'Expense', 'খরচ')} · ${netExpense.toFixed(2)} ${business.currency}${expenseDiscount ? ` (${bn(language, 'discount', 'ছাড়')} ${expenseDiscount.toFixed(2)})` : ''} · ${bn(language, 'paid', 'পরিশোধ')} ${payload.paid_amount} · ${payload.date}`,
+          label: `${bn(language, 'Expense', 'খরচ')} · ${formatNumber(netExpense, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${business.currency}${expenseDiscount ? ` (${bn(language, 'discount', 'ছাড়')} ${formatNumber(expenseDiscount, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})` : ''} · ${bn(language, 'paid', 'পরিশোধ')} ${payload.paid_amount} · ${payload.date}`,
           payload,
         })
         return true
@@ -894,7 +894,7 @@ export function VoiceAssistant({
 
       setPendingAction({
         kind: 'createTransaction',
-        label: `${command.transaction_type} · ${resolvedLabels.join('; ')} · ${bn(language, 'total', 'মোট')} ${total.toFixed(2)} ${business.currency} · ${bn(language, 'paid', 'পরিশোধ')} ${payload.paid_amount}${command.party_name ? ` · ${command.party_name}` : ''} · ${payload.date}`,
+        label: `${bn(language, command.transaction_type)} · ${resolvedLabels.join('; ')} · ${bn(language, 'total', 'মোট')} ${formatNumber(total, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${business.currency} · ${bn(language, 'paid', 'পরিশোধ')} ${payload.paid_amount}${command.party_name ? ` · ${command.party_name}` : ''} · ${payload.date}`,
         payload,
       })
       return true
@@ -1252,7 +1252,7 @@ export function VoiceAssistant({
           <div className="space-y-3 overflow-y-auto p-4">
             {assistantResponse && (
               <p role="status" aria-live="polite" className="text-sm leading-relaxed text-[var(--ink)]">
-                {assistantResponse}
+                {localizeUnitText(language, localizeDigits(assistantResponse, language))}
               </p>
             )}
 
@@ -1266,7 +1266,7 @@ export function VoiceAssistant({
                     onClick={() => chooseDeleteCandidate(choice)}
                     className="cp-btn min-h-11 w-full rounded-xl border border-[var(--border-glass)] bg-[var(--bg-surface)] px-3 py-2 text-left text-xs text-[var(--ink)] hover:bg-[var(--surface-highlight)]"
                   >
-                    {choice.label}
+                    {localizeUnitText(language, localizeDigits(choice.label, language))}
                   </button>
                 ))}
               </div>
@@ -1281,7 +1281,7 @@ export function VoiceAssistant({
                       ? bn(language, 'Delete this record?', 'এই রেকর্ডটি মুছবেন?')
                       : bn(language, 'Add this record?', 'এই রেকর্ডটি যোগ করবেন?')}
                 </p>
-                <p className="text-sm text-[var(--ink)]">{pendingAction.label}</p>
+                <p className="text-sm text-[var(--ink)]">{localizeUnitText(language, localizeDigits(pendingAction.label, language))}</p>
                 <div className="flex gap-2 pt-1">
                   <button
                     type="button"
@@ -1361,7 +1361,7 @@ export function VoiceAssistant({
               </button>
             </form>
 
-            {voiceError && <p role="alert" className="break-words text-xs text-red-500">{voiceError}</p>}
+            {voiceError && <p role="alert" className="break-words text-xs text-red-500">{bn(language, voiceError)}</p>}
           </div>
         </section>
         )}

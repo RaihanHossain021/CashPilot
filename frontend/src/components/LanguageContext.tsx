@@ -10,6 +10,19 @@ export const LanguageContext = createContext<LanguageContextValue>({
 
 export const useAppLanguage = () => useContext(LanguageContext)
 
+const BENGALI_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯']
+
+export function localizeDigits(value: string | number, language: AppLanguage = 'en'): string {
+  const text = String(value)
+  return language === 'bn'
+    ? text.replace(/\d/g, (digit) => BENGALI_DIGITS[Number(digit)])
+    : text
+}
+
+export function normalizeDigits(value: string): string {
+  return value.replace(/[০-৯]/g, (digit) => String('০১২৩৪৫৬৭৮৯'.indexOf(digit)))
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<AppLanguage>(
     () => window.localStorage.getItem('cashpilot-language') === 'bn' ? 'bn' : 'en',
@@ -176,6 +189,16 @@ const BENGALI_TRANSLATIONS: Record<string, string> = {
   'You owe': 'আপনার দেনা',
   'Phone (optional)': 'ফোন নম্বর (ঐচ্ছিক)',
   'Phone number (optional)': 'ফোন নম্বর (ঐচ্ছিক)',
+  'Select date': 'তারিখ নির্বাচন করুন',
+  'Calendar': 'ক্যালেন্ডার',
+  'Open calendar': 'ক্যালেন্ডার খুলুন',
+  'Previous month': 'আগের মাস',
+  'Next month': 'পরের মাস',
+  'Today': 'আজ',
+  'Enter a valid number.': 'সঠিক সংখ্যা লিখুন।',
+  'Value is below the allowed minimum.': 'অনুমোদিত সর্বনিম্ন সীমার সমান বা বেশি সংখ্যা লিখুন।',
+  'Value is above the allowed maximum.': 'অনুমোদিত সর্বোচ্চ সীমার সমান বা কম সংখ্যা লিখুন।',
+  'Value does not match the required increment.': 'অনুমোদিত ধাপ অনুযায়ী সংখ্যা লিখুন।',
   'No phone on file': 'ফোন নম্বর দেওয়া হয়নি',
   'Customer': 'গ্রাহক',
   'Supplier': 'সরবরাহকারী',
@@ -245,8 +268,6 @@ const BENGALI_TRANSLATIONS: Record<string, string> = {
   'Google sign-in is not configured. Set VITE_GOOGLE_CLIENT_ID in the root environment file.': 'গুগল সাইন-ইন সেটআপ করা নেই। মূল .env ফাইলে VITE_GOOGLE_CLIENT_ID যোগ করুন।',
   'A verification code has been sent to your email address.': 'আপনার ইমেইল ঠিকানায় যাচাইকরণ কোড পাঠানো হয়েছে।',
   'If the address can receive password reset codes, one has been sent.': 'এই ঠিকানায় পাসওয়ার্ড রিসেট কোড পাঠানো সম্ভব হলে সেটি পাঠানো হয়েছে।',
-  'The verification code is incorrect.': 'যাচাইকরণ কোডটি সঠিক নয়।',
-  'The verification code is invalid or expired.': 'যাচাইকরণ কোডটি ভুল অথবা মেয়াদোত্তীর্ণ।',
   'Too many incorrect codes. Request a new code and try again.': 'অনেকবার ভুল কোড দেওয়া হয়েছে। নতুন কোড চেয়ে আবার চেষ্টা করুন।',
   'Password updated. You can now sign in.': 'পাসওয়ার্ড বদলানো হয়েছে। এখন সাইন-ইন করতে পারেন।',
   'Loading FreshBasket Mart demo...': 'নমুনা ব্যবসার তথ্য লোড হচ্ছে...',
@@ -627,7 +648,236 @@ const BENGALI_TRANSLATIONS: Record<string, string> = {
   'Step 2 of 2 · Business Profile': 'ধাপ ২ / ২ · ব্যবসার প্রোফাইল',
   'Sign out': 'সাইন আউট',
   'Set up your business ledger': 'ব্যবসার হিসাবের খাতা তৈরি করুন',
+  'Active party type': 'সক্রিয় পক্ষের ধরন',
+  'Choose party type': 'পক্ষের ধরন বেছে নিন',
+  'registered': 'নিবন্ধিত',
+  'per day': 'প্রতিদিন',
+  'On hand': 'মজুত আছে',
+  'Record payment': 'পরিশোধের তথ্য যোগ করুন',
+  'stock tracked': 'মজুত হিসাব রাখা হয়',
+  'no stock tracking': 'মজুত হিসাব রাখা হয় না',
+  'cost': 'ক্রয়মূল্য',
+  'Advisor log entry not found': 'পরামর্শের রেকর্ড পাওয়া যায়নি।',
+  'Alert horizon must be 14 or 30 days so short-term shortages are not hidden': 'স্বল্পমেয়াদি ঘাটতি আড়াল না করতে সতর্কতার সময়সীমা ১৪ বা ৩০ দিন হতে হবে।',
+  'An account with this email already exists': 'এই ইমেইল ঠিকানায় একটি অ্যাকাউন্ট আগে থেকেই আছে।',
+  'Authenticated user no longer exists': 'এই ব্যবহারকারীর অ্যাকাউন্ট আর পাওয়া যাচ্ছে না।',
+  'Business profile already exists for this user': 'এই ব্যবহারকারীর জন্য ব্যবসার প্রোফাইল আগে থেকেই আছে।',
+  'Business profile not created yet': 'ব্যবসার প্রোফাইল এখনো তৈরি হয়নি।',
+  'Command must not be blank': 'কমান্ড খালি রাখা যাবে না।',
+  'Credit purchases with unpaid balance require supplier_id': 'বাকিতে ক্রয়ের বকেয়া থাকলে সরবরাহকারী নির্বাচন করতে হবে।',
+  'Credit sales with unpaid balance require customer_id': 'বাকিতে বিক্রয়ের বকেয়া থাকলে গ্রাহক নির্বাচন করতে হবে।',
+  'Customer name must contain at least one letter': 'গ্রাহকের নামে অন্তত একটি অক্ষর থাকতে হবে।',
+  'Customer not found': 'গ্রাহককে খুঁজে পাওয়া যায়নি।',
+  'Customer not found in this business': 'এই ব্যবসায় গ্রাহককে খুঁজে পাওয়া যায়নি।',
+  'Discount cannot exceed subtotal': 'ছাড়ের পরিমাণ উপমোটের চেয়ে বেশি হতে পারবে না।',
+  'Discounts cannot be applied to return transactions': 'ফেরত লেনদেনে ছাড় প্রয়োগ করা যায় না।',
+  'Do not pass paid_amount on returns; refunds are calculated automatically': 'ফেরত লেনদেনে পরিশোধিত অর্থের পরিমাণ দেবেন না; ফেরতের অর্থ স্বয়ংক্রিয়ভাবে হিসাব হয়।',
+  'Email code delivery is not configured. Set GMAIL_SMTP_USER and GMAIL_APP_PASSWORD.': 'ইমেইল কোড পাঠানোর ব্যবস্থা করা হয়নি। GMAIL_SMTP_USER এবং GMAIL_APP_PASSWORD কনফিগার করুন।',
+  'Email delivery failed. Please try again later.': 'ইমেইল পাঠানো যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+  'Expense requires either items or expense_amount': 'খরচের জন্য পণ্য বা খরচের পরিমাণ দিতে হবে।',
+  'Google account does not include an email address.': 'Google অ্যাকাউন্টে কোনো ইমেইল ঠিকানা নেই।',
+  'Google must provide a verified email address.': 'Google থেকে যাচাইকৃত ইমেইল ঠিকানা দিতে হবে।',
+  'Google sign-in credential is invalid or expired.': 'Google সাইন-ইন তথ্যটি ভুল অথবা মেয়াদোত্তীর্ণ।',
+  'Google sign-in is unavailable. Check the OAuth client configuration and try again.': 'Google সাইন-ইন পাওয়া যাচ্ছে না। OAuth ক্লায়েন্টের সেটিংস পরীক্ষা করে আবার চেষ্টা করুন।',
+  'Idempotency key already used for a different transaction': 'এই অনুরোধ শনাক্তকারীটি অন্য একটি লেনদেনে ব্যবহৃত হয়েছে।',
+  'Initial stock can only be recorded for inventory-tracked products': 'শুধু মজুত-ট্র্যাকিং চালু থাকা পণ্যের প্রারম্ভিক মজুত নথিভুক্ত করা যায়।',
+  'Invalid email address': 'ইমেইল ঠিকানাটি সঠিক নয়।',
+  'Invalid email or password': 'ইমেইল ঠিকানা অথবা পাসওয়ার্ড সঠিক নয়।',
+  'Invalid or expired token': 'টোকেনটি ভুল অথবা মেয়াদোত্তীর্ণ।',
+  'Missing or invalid authorization header': 'অনুমোদন তথ্য নেই অথবা সঠিক নয়।',
+  'Name cannot be blank': 'নাম খালি রাখা যাবে না।',
+  'No open supplier payable available to delay': 'পিছিয়ে দেওয়ার মতো কোনো বকেয়া সরবরাহকারী বিল নেই।',
+  'No overdue customer dues available to collect': 'আদায় করার মতো কোনো মেয়াদোত্তীর্ণ গ্রাহক পাওনা নেই।',
+  'No pending signup was found. Start registration again.': 'অসমাপ্ত নিবন্ধন পাওয়া যায়নি। আবার নিবন্ধন শুরু করুন।',
+  'No planned reorder or open purchase found to reduce': 'কমানোর মতো পরিকল্পিত পুনঃক্রয় বা বকেয়া ক্রয় পাওয়া যায়নি।',
+  'One or more products were not found in this business': 'এই ব্যবসায় এক বা একাধিক পণ্য পাওয়া যায়নি।',
+  'Opening stock can only be recorded for inventory-tracked products': 'শুধু মজুত-ট্র্যাকিং চালু থাকা পণ্যের প্রারম্ভিক মজুত নথিভুক্ত করা যায়।',
+  'Original transaction not found in this business': 'এই ব্যবসায় মূল লেনদেনটি পাওয়া যায়নি।',
+  'Payment amount exceeds remaining balance due': 'পরিশোধের পরিমাণ বকেয়ার চেয়ে বেশি।',
+  'Payments are only allowed on posted sale, purchase, or expense transactions': 'শুধু নথিভুক্ত বিক্রয়, ক্রয় বা খরচের লেনদেনে পরিশোধ যোগ করা যায়।',
+  'Planned reorder event not found in this business': 'এই ব্যবসায় পরিকল্পিত পুনঃক্রয়ের ঘটনা পাওয়া যায়নি।',
+  'Product name must contain at least one letter': 'পণ্যের নামে অন্তত একটি অক্ষর থাকতে হবে।',
+  'Product name, SKU, and unit must not be blank': 'পণ্যের নাম, SKU এবং একক খালি রাখা যাবে না।',
+  'Product not found': 'পণ্যটি পাওয়া যায়নি।',
+  'Provide either items or expense_amount, not both': 'পণ্য অথবা খরচের পরিমাণ—যেকোনো একটি দিন, দুটোই নয়।',
+  'Question cannot be blank': 'প্রশ্ন খালি রাখা যাবে না।',
+  'Return total exceeds remaining non-returned amount of original transaction': 'ফেরতের মোট পরিমাণ মূল লেনদেনের অবশিষ্ট ফেরতযোগ্য পরিমাণের চেয়ে বেশি।',
+  'Return transactions require at least one item': 'ফেরত লেনদেনে অন্তত একটি পণ্য থাকতে হবে।',
+  'Return transactions require original_transaction_id': 'ফেরত লেনদেনে মূল লেনদেন নির্বাচন করতে হবে।',
+  'Returned items must reference a product from the original transaction': 'ফেরত পণ্যটি মূল লেনদেনের পণ্য হতে হবে।',
+  'Scheduled event must be an active outflow': 'নির্ধারিত ঘটনাটি সক্রিয় অর্থপ্রদান হতে হবে।',
+  'Seed endpoint is disabled outside development mode': 'ডেভেলপমেন্ট মোড ছাড়া ডেমো ডেটা চালু করা যায় না।',
+  'Structured advisor response must be a JSON object': 'পরামর্শকের উত্তরটি সঠিক JSON অবজেক্ট নয়।',
+  'Supplier name must contain at least one letter': 'সরবরাহকারীর নামে অন্তত একটি অক্ষর থাকতে হবে।',
+  'Supplier not found': 'সরবরাহকারীকে খুঁজে পাওয়া যায়নি।',
+  'Supplier not found for this business': 'এই ব্যবসায় সরবরাহকারীকে খুঁজে পাওয়া যায়নি।',
+  'Supplier not found in this business': 'এই ব্যবসায় সরবরাহকারীকে খুঁজে পাওয়া যায়নি।',
+  'Target payable is already fully settled': 'নির্বাচিত সরবরাহকারী বিল সম্পূর্ণ পরিশোধ করা হয়েছে।',
+  'Target purchase has no remaining unpaid balance': 'নির্বাচিত ক্রয়ে আর কোনো বকেয়া নেই।',
+  'Target sale has no overdue balance due': 'নির্বাচিত বিক্রয়ে কোনো মেয়াদোত্তীর্ণ বকেয়া নেই।',
+  'Target transaction not found in this business': 'এই ব্যবসায় নির্বাচিত লেনদেনটি পাওয়া যায়নি।',
+  'The command could not be understood safely. Please try saying it another way.': 'কমান্ডটি নিরাপদে বোঝা যায়নি। অন্যভাবে বলার চেষ্টা করুন।',
+  'The reset code is incorrect.': 'পুনরুদ্ধার কোডটি সঠিক নয়।',
+  'The reset code is invalid or expired.': 'পুনরুদ্ধার কোডটি ভুল অথবা মেয়াদোত্তীর্ণ।',
+  'The verification code is incorrect.': 'যাচাইকরণ কোডটি সঠিক নয়।',
+  'The verification code is invalid or expired.': 'যাচাইকরণ কোডটি ভুল অথবা মেয়াদোত্তীর্ণ।',
+  'This customer has linked transaction history and cannot be deleted. The financial history has been preserved.': 'এই গ্রাহকের সঙ্গে লেনদেনের ইতিহাস যুক্ত আছে, তাই মুছে ফেলা যাবে না। আর্থিক ইতিহাস অক্ষত রাখা হয়েছে।',
+  'This product has linked sales, purchases, or stock movement history and cannot be deleted. The history has been preserved.': 'এই পণ্যের সঙ্গে বিক্রয়, ক্রয় বা মজুতের ইতিহাস যুক্ত আছে, তাই মুছে ফেলা যাবে না। ইতিহাস অক্ষত রাখা হয়েছে।',
+  'This supplier has linked purchase history and cannot be deleted. The financial history has been preserved.': 'এই সরবরাহকারীর সঙ্গে ক্রয়ের ইতিহাস যুক্ত আছে, তাই মুছে ফেলা যাবে না। আর্থিক ইতিহাস অক্ষত রাখা হয়েছে।',
+  'This transaction cannot be voided because doing so would make stock negative in the inventory history.': 'এই লেনদেন বাতিল করলে মজুতের ইতিহাসে পণ্যের পরিমাণ ঋণাত্মক হয়ে যাবে, তাই এটি বাতিল করা যাবে না।',
+  'Too many email-code requests. Please wait before trying again.': 'অনেকবার ইমেইল কোড চাওয়া হয়েছে। আবার চেষ্টা করার আগে অপেক্ষা করুন।',
+  'Transaction not found in this business': 'এই ব্যবসায় লেনদেনটি পাওয়া যায়নি।',
+  'Voice command parsing is not configured. Set GEMINI_VOICE_API_KEY and try again.': 'ভয়েস কমান্ড চালু করা নেই। GEMINI_VOICE_API_KEY সেট করে আবার চেষ্টা করুন।',
+  'Voice command parsing is temporarily unavailable. Please try again.': 'ভয়েস কমান্ড আপাতত পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+  "Void linked return transactions first; this transaction's return history must be preserved.": 'এই লেনদেনের ফেরত-ইতিহাস অক্ষত রাখতে আগে এর সঙ্গে যুক্ত ফেরত লেনদেন বাতিল করুন।',
+  'days must be one of 7, 14, or 30': 'দিনের সংখ্যা ৭, ১৪ অথবা ৩০ হতে হবে।',
+  'expense_amount is only valid for expense transactions': 'খরচের পরিমাণ শুধু খরচের লেনদেনের জন্য প্রযোজ্য।',
+  'original_transaction_id is only allowed on return transactions': 'মূল লেনদেনের তথ্য শুধু ফেরত লেনদেনের জন্য দেওয়া যাবে।',
+  'paid_amount cannot exceed transaction total': 'পরিশোধের পরিমাণ লেনদেনের মোট পরিমাণের চেয়ে বেশি হতে পারবে না।',
+  'paid_amount is required when the initial stock is recorded as a purchase': 'প্রারম্ভিক মজুত ক্রয় হিসেবে নথিভুক্ত করলে পরিশোধের পরিমাণ দিতে হবে।',
+  'planned_purchase_amount is required for planned_purchase scenario': 'পরিকল্পিত ক্রয়ের পরিস্থিতিতে ক্রয়ের পরিমাণ দিতে হবে।',
+  'supplier_id requires record_as_purchase': 'সরবরাহকারী নির্বাচন করলে ক্রয় হিসেবে নথিভুক্ত করতে হবে।',
+  'unit_price is required when product_id is omitted': 'পণ্য নির্বাচন না করলে এককপ্রতি মূল্য দিতে হবে।',
+  'Product added. Add starting stock to begin tracking.': 'পণ্য যোগ হয়েছে। মজুতের হিসাব শুরু করতে প্রারম্ভিক মজুত যোগ করুন।',
+  'Starting stock added to inventory.': 'প্রারম্ভিক মজুত যোগ করা হয়েছে।',
+  'Product details updated.': 'পণ্যের তথ্য হালনাগাদ হয়েছে।',
+  'Product deleted.': 'পণ্য মুছে ফেলা হয়েছে।',
 }
 
-export const bn = (language: AppLanguage, english: string, bangla?: string) =>
-  language === 'bn' ? bangla ?? BENGALI_TRANSLATIONS[english] ?? english : english
+function translateDynamicMessage(message: string): string | undefined {
+  let match = /^Rate limit exceeded \((\d+) requests per minute\)$/.exec(message)
+  if (match) return `প্রতি মিনিটে সর্বোচ্চ ${localizeDigits(match[1], 'bn')}টি অনুরোধ করা যাবে।`
+
+  match = /^Please wait (\d+) seconds before requesting another code\.$/.exec(message)
+  if (match) return `আরেকটি কোড চাওয়ার আগে ${localizeDigits(match[1], 'bn')} সেকেন্ড অপেক্ষা করুন।`
+
+  match = /^Insufficient stock for product '(.+)'$/.exec(message)
+  if (match) return `“${localizeDigits(match[1], 'bn')}” পণ্যের মজুত পর্যাপ্ত নয়।`
+
+  match = /^Insufficient stock to return '(.+)'$/.exec(message)
+  if (match) return `“${localizeDigits(match[1], 'bn')}” পণ্য ফেরত দেওয়ার মতো পর্যাপ্ত মজুত নেই।`
+
+  match = /^Returned quantity for '(.+)' exceeds remaining returnable quantity$/.exec(message)
+  if (match) return `“${localizeDigits(match[1], 'bn')}” পণ্যের ফেরতের পরিমাণ অবশিষ্ট ফেরতযোগ্য পরিমাণের চেয়ে বেশি।`
+
+  match = /^A product named '(.+)' already exists\. Add stock to that product instead\.$/.exec(message)
+  if (match) return `“${localizeDigits(match[1], 'bn')}” নামে পণ্য আগে থেকেই আছে। নতুন পণ্য না বানিয়ে ওই পণ্যে মজুত যোগ করুন।`
+
+  match = /^A product with SKU '(.+)' already exists in this business$/.exec(message)
+  if (match) return `“${localizeDigits(match[1], 'bn')}” SKU-সহ পণ্য এই ব্যবসায় আগে থেকেই আছে।`
+
+  match = /^(.+) must reference a posted (.+)$/.exec(message)
+  if (match) {
+    const type = BENGALI_TRANSLATIONS[match[1]] ?? localizeDigits(match[1], 'bn')
+    const expected = BENGALI_TRANSLATIONS[match[2]] ?? localizeDigits(match[2], 'bn')
+    return `${type} লেনদেনটি নথিভুক্ত ${expected} লেনদেনের সঙ্গে যুক্ত হতে হবে।`
+  }
+
+  match = /^(.+) requires at least one item$/.exec(message)
+  if (match) {
+    const type = BENGALI_TRANSLATIONS[match[1]] ?? localizeDigits(match[1], 'bn')
+    return `${type} লেনদেনে অন্তত একটি পণ্য থাকতে হবে।`
+  }
+
+  match = /^Target transaction must be a posted (.+) \(got '(.+)'\)$/.exec(message)
+  if (match) {
+    const expected = BENGALI_TRANSLATIONS[match[1]] ?? localizeDigits(match[1], 'bn')
+    const actual = BENGALI_TRANSLATIONS[match[2]] ?? localizeDigits(match[2], 'bn')
+    return `নির্বাচিত লেনদেনটি নথিভুক্ত ${expected} হতে হবে (পাওয়া গেছে: ${actual})।`
+  }
+
+  match = /^planned_purchase_date must be between (.+) and (.+)$/.exec(message)
+  if (match) return `পরিকল্পিত ক্রয়ের তারিখ ${localizeDigits(match[1], 'bn')} থেকে ${localizeDigits(match[2], 'bn')}-এর মধ্যে হতে হবে।`
+
+  match = /^delay_days \((\d+)\) must be <= horizon_days \((\d+)\)$/.exec(message)
+  if (match) return `পিছিয়ে দেওয়ার দিন (${localizeDigits(match[1], 'bn')}) সময়সীমার দিনসংখ্যা (${localizeDigits(match[2], 'bn')})-এর বেশি হতে পারবে না।`
+
+  return undefined
+}
+
+export const bn = (language: AppLanguage, english: string, bangla?: string) => {
+  if (language === 'en') return english
+  const translated = bangla ?? BENGALI_TRANSLATIONS[english] ?? translateDynamicMessage(english) ?? english
+  return localizeUnitText(language, localizeDigits(translated, language))
+}
+
+const BENGALI_UNITS: Record<string, string> = {
+  pc: 'পিস',
+  pcs: 'পিস',
+  piece: 'পিস',
+  pieces: 'পিস',
+  kg: 'কেজি',
+  kilogram: 'কিলোগ্রাম',
+  kilograms: 'কিলোগ্রাম',
+  g: 'গ্রাম',
+  gram: 'গ্রাম',
+  grams: 'গ্রাম',
+  l: 'লিটার',
+  liter: 'লিটার',
+  liters: 'লিটার',
+  litre: 'লিটার',
+  litres: 'লিটার',
+  ml: 'মিলিলিটার',
+  milliliter: 'মিলিলিটার',
+  milliliters: 'মিলিলিটার',
+  millilitre: 'মিলিলিটার',
+  millilitres: 'মিলিলিটার',
+  box: 'বক্স',
+  boxes: 'বক্স',
+  pack: 'প্যাক',
+  packet: 'প্যাকেট',
+  packets: 'প্যাকেট',
+  bottle: 'বোতল',
+  bottles: 'বোতল',
+  dozen: 'ডজন',
+  pair: 'জোড়া',
+  set: 'সেট',
+  meter: 'মিটার',
+  meters: 'মিটার',
+  metre: 'মিটার',
+  metres: 'মিটার',
+  cm: 'সেন্টিমিটার',
+  centimeter: 'সেন্টিমিটার',
+  centimeters: 'সেন্টিমিটার',
+  inch: 'ইঞ্চি',
+  inches: 'ইঞ্চি',
+  unit: 'একক',
+  units: 'একক',
+}
+
+export function localizeUnit(language: AppLanguage, unit: string): string {
+  if (language === 'en') return unit
+  return BENGALI_UNITS[unit.trim().toLocaleLowerCase()] ?? unit
+}
+
+export function normalizeUnitInput(language: AppLanguage, value: string): string {
+  if (language === 'en') return value
+  const normalized = value.trim()
+  const canonical: Record<string, string> = {
+    'পিস': 'pcs',
+    'কেজি': 'kg',
+    'কিলোগ্রাম': 'kilogram',
+    'গ্রাম': 'gram',
+    'লিটার': 'liter',
+    'মিলিলিটার': 'ml',
+    'বক্স': 'box',
+    'প্যাক': 'pack',
+    'প্যাকেট': 'packet',
+    'বোতল': 'bottle',
+    'ডজন': 'dozen',
+    'জোড়া': 'pair',
+    'সেট': 'set',
+    'মিটার': 'meter',
+    'সেন্টিমিটার': 'cm',
+    'ইঞ্চি': 'inch',
+    'একক': 'unit',
+  }
+  return canonical[normalized] ?? value
+}
+
+export function localizeUnitText(language: AppLanguage, text: string): string {
+  if (language === 'en') return text
+  const units = Object.keys(BENGALI_UNITS).sort((a, b) => b.length - a.length)
+  const pattern = new RegExp(`\\b(${units.join('|')})\\b`, 'gi')
+  return text.replace(pattern, (unit) => localizeUnit(language, unit))
+}

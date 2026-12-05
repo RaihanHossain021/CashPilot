@@ -3,8 +3,9 @@ import { RevealOnScroll } from './RevealOnScroll'
 import { CursorSpotlight } from './CursorSpotlight'
 import { GlobalSearch } from './GlobalSearch'
 import { VoiceAssistant } from './VoiceAssistant'
+import { formatNumber } from '../api'
 import type { BusinessOut } from '../types'
-import { bn, useAppLanguage } from './LanguageContext'
+import { bn, localizeDigits, useAppLanguage } from './LanguageContext'
 
 export type NavTab = 'dashboard' | 'ledger' | 'parties' | 'inventory' | 'advisor' | 'scenarios' | 'profile'
 
@@ -114,15 +115,15 @@ export function AppShell({
 
           <div className="cp-business-summary min-w-0">
             <p style={{ color: shellColors.ink }} className="truncate text-sm font-semibold tracking-tight">
-              {business.name}
+              {localizeDigits(business.name, language)}
             </p>
             <p style={{ color: shellColors.muted }} className="cp-business-meta text-[11px]">
-              <span>{business.vertical}</span>
+              <span>{bn(language, business.vertical)}</span>
               <span aria-hidden="true">·</span>
               <span>{business.currency}</span>
               <span aria-hidden="true">·</span>
               <span>
-                {bn(language, 'Reserve')} <span className="tabular-nums font-semibold">{Number(business.min_cash_reserve).toLocaleString()}</span>
+                {bn(language, 'Reserve')} <span className="tabular-nums font-semibold">{formatNumber(business.min_cash_reserve, language, { maximumFractionDigits: 2 })}</span>
               </span>
             </p>
           </div>

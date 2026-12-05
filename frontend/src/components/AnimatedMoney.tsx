@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatMoney } from '../api'
+import { useAppLanguage } from './LanguageContext'
 
 interface AnimatedMoneyProps {
   amount: string | number
@@ -8,6 +9,7 @@ interface AnimatedMoneyProps {
 }
 
 export function AnimatedMoney({ amount, currency, className = '' }: AnimatedMoneyProps) {
+  const { language } = useAppLanguage()
   const target = Number(amount)
   const [progress, setProgress] = useState(0)
   const prefersReducedMotion =
@@ -31,11 +33,11 @@ export function AnimatedMoney({ amount, currency, className = '' }: AnimatedMone
   const easedProgress = 1 - (1 - progress) ** 3
   const displayValue =
     !Number.isFinite(target) || prefersReducedMotion
-      ? formatMoney(amount, currency)
-      : formatMoney(target * easedProgress, currency)
+      ? formatMoney(amount, currency, language)
+      : formatMoney(target * easedProgress, currency, language)
 
   return (
-    <span className={className} aria-label={formatMoney(amount, currency)} aria-live="off">
+    <span className={className} aria-label={formatMoney(amount, currency, language)} aria-live="off">
       {displayValue}
     </span>
   )

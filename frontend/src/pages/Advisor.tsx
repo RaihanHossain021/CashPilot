@@ -10,14 +10,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { api } from '../api'
+import { api, formatDate, formatNumber, localizeDigits } from '../api'
 import { VoiceAssistantLauncher } from '../components/VoiceAssistant'
 import type {
   AdvisorAskResponse,
   BusinessOut,
   ScenarioRequestPayload,
 } from '../types'
-import { bn, useAppLanguage } from '../components/LanguageContext'
+import { bn, localizeUnitText, useAppLanguage } from '../components/LanguageContext'
 
 interface AdvisorPageProps {
   business: BusinessOut
@@ -84,23 +84,23 @@ function saveSessions(businessId: string, sessions: ChatSession[]): void {
   }
 }
 
-function formatWholeMoney(raw: string | number, currency: string): string {
+function formatWholeMoney(raw: string | number, currency: string, language: 'en' | 'bn'): string {
   const num = Number(raw)
-  if (!Number.isFinite(num)) return String(raw)
+  if (!Number.isFinite(num)) return localizeDigits(raw, language)
   const rounded = Math.round(num)
   const sym =
     currency.toUpperCase() === 'BDT' ? '৳' : currency.toUpperCase() === 'USD' ? '$' : `${currency} `
-  const formatted = Math.abs(rounded).toLocaleString('en-US')
+  const formatted = formatNumber(Math.abs(rounded), language)
   return rounded < 0 ? `-${sym}${formatted}` : `${sym}${formatted}`
 }
 
-function formatSmartQty(raw: string | number): string {
+function formatSmartQty(raw: string | number, language: 'en' | 'bn'): string {
   const num = Number(raw)
-  if (!Number.isFinite(num)) return String(raw)
+  if (!Number.isFinite(num)) return localizeDigits(raw, language)
   if (Math.abs(num - Math.round(num)) < 1e-6) {
-    return Math.round(num).toLocaleString('en-US')
+    return formatNumber(Math.round(num), language)
   }
-  return num.toLocaleString('en-US', { maximumFractionDigits: 2 })
+  return formatNumber(num, language, { maximumFractionDigits: 2 })
 }
 
 export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
@@ -503,10 +503,10 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                         <p className="text-xs text-[var(--ink-muted)] truncate">{bn(language, fig.label)}</p>
                         <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--ink)]">
                           {fig.unit === '%'
-                            ? `${Number(fig.value).toFixed(1)}%`
+                            ? `${formatNumber(Number(fig.value), language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
                             : fig.unit === 'units' || fig.unit === 'days'
-                              ? `${formatSmartQty(fig.value)} ${bn(language, fig.unit)}`
-                              : formatWholeMoney(fig.value, business.currency)}
+                              ? `${formatSmartQty(fig.value, language)} ${bn(language, fig.unit)}`
+                              : formatWholeMoney(fig.value, business.currency, language)}
                         </p>
                       </div>
                     ))}
@@ -556,7 +556,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                         {visibleRows.map((row, idx) => (
                           <tr key={`${row.name}-${idx}`}>
                             <td className="px-3.5 py-2 font-medium text-[var(--ink)]">
-                              <span>{row.name}</span>
+                              <span>{localizeUnitText(language, localizeDigits(row.name, language))}</span>
                               {row.status && row.status !== 'Healthy' && (
                                 <span
                                   className={`ml-2 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium ${
@@ -570,10 +570,10 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                               )}
                             </td>
                             <td className="px-3.5 py-2 text-right tabular-nums text-[var(--ink-muted)]">
-                              {row.qty_label}
+                              {localizeUnitText(language, localizeDigits(row.qty_label, language))}
                             </td>
                             <td className="px-3.5 py-2 text-right tabular-nums font-medium text-[var(--ink)]">
-                              {formatWholeMoney(row.value, business.currency)}
+                              {formatWholeMoney(row.value, business.currency, language)}
                             </td>
                           </tr>
                         ))}
@@ -601,14 +601,14 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                     <div className="mb-1.5 flex items-center justify-between text-xs text-[var(--ink-muted)]">
                       <span>{bn(language, 'Projected closing cash')}</span>
                       <span className="tabular-nums">
-                        {bn(language, 'Reserve')}: {formatWholeMoney(r.chart_series[0].reserve, business.currency)}
+                        {bn(language, 'Reserve')}: {formatWholeMoney(r.chart_series[0].reserve, business.currency, language)}
                       </span>
                     </div>
                     <div className="h-36 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <LineChart
                           data={r.chart_series.map((pt) => ({
-                            date: pt.date.slice(5),
+                            date: formatDate(pt.date, language, { day: 'numeric', month: 'short' }),
                             baseline: Number(pt.baseline),
                             simulated: pt.simulated !== null ? Number(pt.simulated) : undefined,
                           }))}
@@ -626,7 +626,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
                               color: '#E7F4EF',
                             }}
                             formatter={(v, name) => [
-                              formatWholeMoney(String(v ?? 0), business.currency),
+                              formatWholeMoney(String(v ?? 0), business.currency, language),
                               String(name ?? ''),
                             ]}
                           />
@@ -796,7 +796,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
           <p className="mb-2 text-xs text-red-400">
             {overLimit
               ? bn(language, 'Question exceeds the 500-character limit.')
-              : askMutation.error?.message}
+              : bn(language, askMutation.error?.message ?? '')}
           </p>
         )}
 
