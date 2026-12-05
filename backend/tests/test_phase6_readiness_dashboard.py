@@ -104,6 +104,20 @@ def test_dashboard_readiness_parties_and_business_patch_on_seeded_grocery(
     assert dash["estimated_cash_gap_vs_reserve"] == "26000.0000"
     assert dash["gap_date"] == (AS_OF + dt.timedelta(days=9)).isoformat()
     assert dash["incomplete_data"] is False
+    alert = dash["business_alert"]
+    assert alert["status"] == "critical"
+    assert alert["reasons"][0]["code"] == "negative_cash"
+    assert alert["reasons"][0]["evidence"]["date"] == (AS_OF + dt.timedelta(days=9)).isoformat()
+    assert Decimal(alert["reasons"][0]["evidence"]["gap_vs_reserve"]) == Decimal("26000")
+    assert Decimal(alert["reasons"][0]["evidence"]["outflow_amount"]) == Decimal("90000")
+    assert client.get(
+        f"/api/v1/dashboard?days=30&as_of={AS_OF.isoformat()}", headers=headers,
+    ).json()["business_alert"] == alert
+    preferences = "/api/v1/business/alert-email"
+    assert client.get(preferences, headers=headers).json() == {"enabled": False}
+    assert client.put(preferences, headers=headers, json={"enabled": True}).json() == {"enabled": True}
+    assert client.get(preferences, headers=headers).json() == {"enabled": True}
+    assert client.put(preferences, headers=headers, json={"enabled": False}).json() == {"enabled": False}
 
     # Readiness: projected_resilience and working_capital_efficiency (100% overdue) are red
     readiness = dash["readiness_summary"]

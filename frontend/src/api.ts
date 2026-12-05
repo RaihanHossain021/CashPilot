@@ -232,6 +232,15 @@ export const api = {
   getDashboard(days: 14 | 30 = 14): Promise<DashboardResponse> {
     return request<DashboardResponse>(`/api/v1/dashboard?days=${days}`)
   },
+  getAlertEmail(): Promise<{ enabled: boolean }> {
+    return request('/api/v1/business/alert-email')
+  },
+  updateAlertEmail(enabled: boolean): Promise<{ enabled: boolean }> {
+    return request('/api/v1/business/alert-email', {
+      method: 'PUT',
+      body: JSON.stringify({ enabled }),
+    })
+  },
   getReadiness(days: 14 | 30 = 14): Promise<ReadinessResponse> {
     return request<ReadinessResponse>(`/api/v1/readiness?days=${days}`)
   },

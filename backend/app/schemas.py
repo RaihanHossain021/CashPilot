@@ -567,7 +567,25 @@ class ReadinessResponse(BaseModel):
 # RecommendationOut & ScenarioRequest are defined in the Scenario / Recommendation section below.
 
 
+class AlertReason(BaseModel):
+    code: str
+    severity: Literal["critical", "watch"]
+    evidence: dict[str, str]
+
+
+class BusinessAlert(BaseModel):
+    status: Literal["critical", "watch", "healthy", "insufficient_data"]
+    as_of: dt.date
+    limited_data: bool
+    reasons: list[AlertReason]
+
+
+class AlertEmailPreference(BaseModel):
+    enabled: bool
+
+
 class DashboardResponse(BaseModel):
+    business_alert: BusinessAlert
     currency: str
     period_days: int = 30
     cash_on_hand: Decimal

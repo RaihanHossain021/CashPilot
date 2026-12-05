@@ -317,7 +317,19 @@ export interface RecommendationOut {
   suggested_scenario: ScenarioRequestPayload | null;
 }
 
+export interface BusinessAlert {
+  status: 'critical' | 'watch' | 'healthy' | 'insufficient_data'
+  as_of: string
+  limited_data: boolean
+  reasons: Array<{
+    code: string
+    severity: 'critical' | 'watch'
+    evidence: Record<string, string>
+  }>
+}
+
 export interface DashboardResponse {
+  business_alert: BusinessAlert
   currency: string;
   period_days: number;
   cash_on_hand: string;

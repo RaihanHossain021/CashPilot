@@ -367,6 +367,47 @@ export function DashboardPage(_props: DashboardPageProps) {
   const d = dashboardQuery.data
   const fc = forecastQuery.data
   const hasGap = Number(d.estimated_cash_gap_vs_reserve) > 0
+  const alert = d.business_alert
+  const alertLabels = {
+    critical: bn(language, 'Critical', 'সংকটজনক'),
+    watch: bn(language, 'Watch', 'নজরে রাখুন'),
+    healthy: bn(language, 'Healthy', 'স্থিতিশীল'),
+    insufficient_data: bn(language, 'Insufficient data', 'পর্যাপ্ত তথ্য নেই'),
+  }
+  const alertStyles = {
+    critical: 'cp-cash-status-alert',
+    watch: 'cp-cash-status-incomplete',
+    healthy: 'cp-cash-status-healthy',
+    insufficient_data: 'cp-cash-status-incomplete',
+  }
+  const money = (value: string) => formatMoney(value, d.currency, language)
+  const date = (value: string) => formatReadableDate(value, language)
+  const describe = ({ code, evidence: e }: typeof alert.reasons[number]) => {
+    switch (code) {
+      case 'negative_cash': {
+        const payment = e.outflow_amount && e.outflow_date
+          ? bn(language, ` A forecast payment of ${money(e.outflow_amount)} falls on ${date(e.outflow_date)}.`,
+            ` ${date(e.outflow_date)}-এ ${money(e.outflow_amount)} পরিশোধের পূর্বাভাস রয়েছে।`)
+          : ''
+        return bn(language,
+          `Cash first drops below zero on ${date(e.date)} (${money(e.amount)}). The 14-day low is ${money(e.lowest_amount)} on ${date(e.lowest_date)}, ${money(e.gap_vs_reserve)} below reserve. Review upcoming payments.`,
+          `${date(e.date)}-এ নগদ প্রথম শূন্যের নিচে নামতে পারে (${money(e.amount)})। ১৪ দিনের সর্বনিম্ন ${money(e.lowest_amount)} (${date(e.lowest_date)}), সঞ্চয়ের লক্ষ্য থেকে ${money(e.gap_vs_reserve)} কম। আসন্ন পরিশোধ দেখুন।`) + payment
+      }
+      case 'cash_below_reserve':
+        return bn(language, `Cash today is ${money(e.cash)}, below the ${money(e.reserve)} reserve. Review available cash.`, `আজ হাতে ${money(e.cash)}, যা ${money(e.reserve)} সঞ্চয় লক্ষ্যের নিচে। হাতে থাকা নগদ যাচাই করুন।`)
+      case 'reserve_breach':
+        return bn(language, `Cash is projected to reach ${money(e.cash)} on ${date(e.date)}, below the ${money(e.reserve)} reserve. Review your forecast.`, `${date(e.date)}-এ সম্ভাব্য নগদ ${money(e.cash)}, যা ${money(e.reserve)} সঞ্চয় লক্ষ্যের নিচে। পূর্বাভাস দেখুন।`)
+      case 'readiness':
+        return bn(language, `${e.count} readiness indicators are red. Review the readiness profile.`, `প্রস্তুতির ${formatNumber(Number(e.count), language)}টি সূচক লাল। প্রস্তুতির বিবরণ দেখুন।`)
+      case 'overdue_dues':
+        return bn(language, `${formatNumber(Number(e.percent), language)}% of customer balances are overdue (${money(e.overdue)}). Follow up on overdue payments.`, `গ্রাহকের মোট পাওনার ${formatNumber(Number(e.percent), language)}% বকেয়া (${money(e.overdue)})। গ্রাহকদের সঙ্গে যোগাযোগ করুন।`)
+      case 'weekly_bills':
+        return bn(language, `Bills due within seven days total ${money(e.bills)}, above ${money(e.available)} in cash plus expected collections. Check payment and collection dates.`, `সাত দিনের মধ্যে ${money(e.bills)} বিল দিতে হবে, যা নগদ ও সম্ভাব্য আদায়ের মোট ${money(e.available)} থেকে বেশি। পরিশোধ ও আদায়ের তারিখ দেখুন।`)
+      case 'slow_stock':
+        return bn(language, `${formatNumber(Number(e.percent), language)}% of inventory value is in slow stock (${money(e.amount)}). Review planned reorders.`, `মজুতের মূল্যের ${formatNumber(Number(e.percent), language)}% ধীরগতির পণ্যে আটকে আছে (${money(e.amount)})। পুনরায় অর্ডারের পরিকল্পনা দেখুন।`)
+    }
+    return null
+  }
   const actualCash = Number(d.cash_on_hand)
   const chartData = fc
     ? [
@@ -390,8 +431,8 @@ export function DashboardPage(_props: DashboardPageProps) {
         ? <>জরুরি সঞ্চয়ের লক্ষ্যের নিচে <span className="cp-command-amount">{formatMoney(d.estimated_cash_gap_vs_reserve, d.currency, language)}</span> নগদ ঘাটতি হতে পারে{d.gap_date ? ` — ${formatReadableDate(d.gap_date, language)}` : ''}।</>
         : <>A cash gap of <span className="cp-command-amount">{formatMoney(d.estimated_cash_gap_vs_reserve, d.currency, language)}</span> below reserve is expected{d.gap_date ? ` around ${formatReadableDate(d.gap_date, language)}` : ''}.</>
       : language === 'bn'
-        ? <>আগামী {formatNumber(d.period_days, language)} দিন নগদ জরুরি সঞ্চয়ের লক্ষ্য <span className="cp-command-amount">{formatMoney(d.min_cash_reserve, d.currency, language)}</span>-এর ওপরে থাকার সম্ভাবনা রয়েছে।</>
-        : <>For the next {formatNumber(d.period_days, language)} days, cash is expected to stay above the reserve of <span className="cp-command-amount">{formatMoney(d.min_cash_reserve, d.currency, language)}</span>.</>
+        ? <>আগামী ১৪ দিন নগদ <span className="cp-command-amount">{formatMoney(d.min_cash_reserve, d.currency, language)}</span> সঞ্চয় লক্ষ্যের নিচে নামার পূর্বাভাস নেই।</>
+        : <>The 14-day forecast shows no dip below the reserve of <span className="cp-command-amount">{formatMoney(d.min_cash_reserve, d.currency, language)}</span>.</>
   const cashOutlookDescription = d.incomplete_data
     ? language === 'bn'
       ? <>এখন হাতে নগদ {formatMoney(d.cash_on_hand, d.currency, language)}। প্রতিদিনের লেনদেন ও পরিশোধের তথ্য হালনাগাদ রাখুন।</>
@@ -409,9 +450,9 @@ export function DashboardPage(_props: DashboardPageProps) {
       <section className="glass-slate cp-command-banner rounded-3xl p-6 text-white sm:p-7">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`cp-cash-status-badge ${hasGap ? 'cp-cash-status-alert' : d.incomplete_data ? 'cp-cash-status-incomplete' : 'cp-cash-status-healthy'} inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium`}>
+            <span className={`cp-cash-status-badge ${alertStyles[alert.status]} inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium`}>
               <span className="cp-cash-status-icon" aria-hidden="true">
-                {hasGap || d.incomplete_data ? (
+                {alert.status !== 'healthy' ? (
                   <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5">
                     <path d="M10 2.5 18 17H2L10 2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
                     <path d="M10 7v4m0 2.5v.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -422,17 +463,20 @@ export function DashboardPage(_props: DashboardPageProps) {
                   </svg>
                 )}
               </span>
-              {d.incomplete_data
-                ? bn(language, 'Incomplete data', 'তথ্য অসম্পূর্ণ')
-                : hasGap
-                  ? bn(language, 'Projected Cash Gap Alert (14-day forecast)', 'সম্ভাব্য নগদ ঘাটতি (১৪ দিনের পূর্বাভাস)')
-                  : bn(language, 'Liquidity Healthy', 'নগদ স্থিতি ভালো')}
+              {alertLabels[alert.status]}
             </span>
           </div>
           <h1 className="cp-command-title text-2xl font-semibold tracking-tight sm:text-3xl">
             {cashOutlookHeading}
           </h1>
           <p className="cp-command-description text-sm">{cashOutlookDescription}</p>
+          {alert.limited_data && alert.status !== 'insufficient_data' &&
+            <p className="cp-command-description text-sm">{bn(language, 'Forecast uses limited transaction history.', 'পূর্বাভাসে সীমিত লেনদেনের তথ্য ব্যবহৃত হয়েছে।')}</p>}
+          {alert.reasons.length > 0 && (
+            <ul className="cp-command-description list-disc space-y-1 pl-5 text-sm">
+              {alert.reasons.map((reason) => <li key={reason.code}>{describe(reason)}</li>)}
+            </ul>
+          )}
         </div>
       </section>
 

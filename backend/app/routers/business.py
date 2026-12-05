@@ -2,13 +2,15 @@ import datetime as dt
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_business, get_current_user
 from app.db import get_db
-from app.models import Business, Customer, Product, Supplier, User
+from app.models import AlertEmailSubscription, Business, Customer, Product, Supplier, User
 from app.schemas import (
+    AlertEmailPreference,
     BusinessCreate,
     BusinessOut,
     BusinessUpdate,
@@ -18,6 +20,30 @@ from app.schemas import (
 from app.services import ledger
 
 router = APIRouter(prefix="/business", tags=["business"])
+
+
+@router.get("/alert-email", response_model=AlertEmailPreference)
+def get_alert_email(
+    business: Business = Depends(get_current_business), db: Session = Depends(get_db),
+) -> AlertEmailPreference:
+    subscription = db.get(AlertEmailSubscription, business.id)
+    return AlertEmailPreference(enabled=subscription.enabled if subscription else False)
+
+
+@router.put("/alert-email", response_model=AlertEmailPreference)
+def update_alert_email(
+    payload: AlertEmailPreference, business: Business = Depends(get_current_business),
+    db: Session = Depends(get_db),
+) -> AlertEmailPreference:
+    values = {"enabled": payload.enabled}
+    if not payload.enabled:
+        values["sent_at"] = None
+    db.execute(
+        insert(AlertEmailSubscription).values(business_id=business.id, enabled=payload.enabled)
+        .on_conflict_do_update(index_elements=[AlertEmailSubscription.business_id], set_=values)
+    )
+    db.commit()
+    return payload
 
 
 @router.get("", response_model=BusinessOut)

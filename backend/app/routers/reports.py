@@ -19,7 +19,7 @@ from app.schemas import (
     ReadinessResponse,
     RecommendationsResponse,
 )
-from app.services import finance, forecast, readiness, recommend
+from app.services import alerts, finance, forecast, readiness, recommend
 from app.services.finance import ZERO, q4
 
 router = APIRouter(tags=["reports"])
@@ -136,6 +136,10 @@ def get_dashboard_endpoint(
     )
 
     return DashboardResponse(
+        business_alert=alerts.for_business(
+            db, business_id, ref_date, projection=fc, cash=cash_pos, receivables=receivables,
+            inventory=inventory, coverage=coverage, profile=readiness_summary if horizon == 14 else None,
+        ),
         currency=currency,
         period_days=30,
         cash_on_hand=Decimal(cash_pos["cash_on_hand"]),  # type: ignore[arg-type]

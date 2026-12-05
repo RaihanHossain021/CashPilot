@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api'
 import type { StoredOwnerProfile } from '../api'
@@ -25,6 +25,12 @@ export function BusinessProfilePage({ business, owner, onSignOut, onUpdated }: B
   const [reserve, setReserve] = useState(String(Number(business.min_cash_reserve)))
   const [slowDays, setSlowDays] = useState(String(business.slow_stock_days_threshold))
   const [saved, setSaved] = useState(false)
+  const alertEmailKey = ['alert-email', business.id]
+  const emailPreference = useQuery({ queryKey: alertEmailKey, queryFn: api.getAlertEmail })
+  const saveEmailPreference = useMutation({
+    mutationFn: api.updateAlertEmail,
+    onSuccess: (updated) => queryClient.setQueryData(alertEmailKey, updated),
+  })
 
   const mutation = useMutation({
     mutationFn: () => api.updateBusiness({
@@ -80,6 +86,19 @@ export function BusinessProfilePage({ business, owner, onSignOut, onUpdated }: B
           </div>
         </section>
       </form>
+
+      <section className={sectionClass} aria-labelledby="alert-email-title">
+        <h2 id="alert-email-title" className="text-lg font-semibold text-slate-900">{bn(language, 'Email alerts', 'ইমেইল সতর্কতা')}</h2>
+        <label className="mt-3 flex items-center gap-3 text-sm font-medium">
+          <input type="checkbox" checked={emailPreference.data?.enabled ?? false}
+            disabled={!emailPreference.data || saveEmailPreference.isPending}
+            onChange={(event) => saveEmailPreference.mutate(event.target.checked)} />
+          {bn(language, 'Email me when my business becomes Critical', 'ব্যবসার অবস্থা সংকটজনক হলে ইমেইল পাঠান')}
+        </label>
+        <p className="mt-2 text-sm text-slate-500">{bn(language, 'Alerts go to your registered email address.', 'সতর্কতা আপনার নিবন্ধিত ইমেইল ঠিকানায় পাঠানো হবে.')}</p>
+        {(emailPreference.isError || saveEmailPreference.isError) &&
+          <p role="alert" className="mt-2 text-sm text-red-700">{bn(language, 'Could not update email alerts. Please try again.', 'ইমেইল সতর্কতার সেটিংস হালনাগাদ করা যায়নি। আবার চেষ্টা করুন।')}</p>}
+      </section>
 
       <section className={sectionClass} aria-labelledby="account-session-title">
         <div className="mb-4 border-b border-slate-900/8 pb-4">

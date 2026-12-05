@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     gmail_smtp_user: str = ""
     gmail_app_password: str = ""
     gmail_from_email: str = ""
+    alert_dashboard_url: str = ""
     email_code_expiry_minutes: int = 10
     email_code_max_attempts: int = 5
     email_code_resend_seconds: int = 60

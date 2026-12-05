@@ -1380,8 +1380,11 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
 
 /* Scenario Lab chart shares the Dashboard's theme-aware analytics treatment. */
 .cp-scenario-chart .recharts-cartesian-axis-tick-value { fill: var(--ink-muted); }
-.cp-scenario-chart .recharts-legend-item-text { color: var(--ink-muted) !important; }
-:root.cp-light-theme .cp-scenario-chart .recharts-legend-item-text { color: #526B60 !important; }
+.cp-scenario-chart .recharts-tooltip-wrapper .recharts-default-tooltip {
+  background: var(--surface-secondary) !important;
+  border-color: var(--border-glass) !important;
+  box-shadow: var(--shadow-card);
+}
 
 /* Authentication entrance layout, built on the existing theme tokens and controls. */
 .cp-auth-page {

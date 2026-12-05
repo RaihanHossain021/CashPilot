@@ -34,7 +34,12 @@ def send_auth_code_email(recipient: str, code: str, purpose: str) -> None:
         f"This code expires in {settings.email_code_expiry_minutes} minutes. "
         "If you did not request it, you can ignore this email."
     )
+    send_message(message)
 
+
+def send_message(message: EmailMessage) -> None:
+    if not is_configured():
+        raise RuntimeError("Gmail SMTP is not configured")
     with smtplib.SMTP(settings.gmail_smtp_host, settings.gmail_smtp_port, timeout=20) as smtp:
         smtp.ehlo()
         smtp.starttls(context=ssl.create_default_context())
