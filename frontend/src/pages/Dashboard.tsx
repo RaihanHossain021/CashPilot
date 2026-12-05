@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useAppLanguage, bn, localizeUnitText, type AppLanguage } from '../components/LanguageContext'
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
+  Legend,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -327,6 +329,7 @@ function DashboardKpiIcon({ name }: { name: 'cash' | 'forecast' | 'inventory' | 
 
 export function DashboardPage(_props: DashboardPageProps) {
   const { language } = useAppLanguage()
+  const [chartForecastDays, setChartForecastDays] = useState<7 | 14 | 30>(14)
 
   const dashboardQuery = useQuery({
     queryKey: ['dashboard', 14],
@@ -337,6 +340,12 @@ export function DashboardPage(_props: DashboardPageProps) {
     queryKey: ['forecast', 14],
     queryFn: () => api.getForecast(14),
   })
+  const chartForecastQuery = useQuery({
+    queryKey: ['forecast-chart', chartForecastDays],
+    queryFn: () => api.getForecast(chartForecastDays),
+    enabled: chartForecastDays !== 14,
+  })
+  const activeChartForecastQuery = chartForecastDays === 14 ? forecastQuery : chartForecastQuery
 
   if (dashboardQuery.isLoading) {
     return (
@@ -370,13 +379,13 @@ export function DashboardPage(_props: DashboardPageProps) {
   const alert = d.business_alert
   const alertLabels = {
     critical: bn(language, 'Critical', 'সংকটজনক'),
-    watch: bn(language, 'Watch', 'নজরে রাখুন'),
+    watch: bn(language, 'Need attention', 'মনোযোগ প্রয়োজন'),
     healthy: bn(language, 'Healthy', 'স্থিতিশীল'),
     insufficient_data: bn(language, 'Insufficient data', 'পর্যাপ্ত তথ্য নেই'),
   }
   const alertStyles = {
     critical: 'cp-cash-status-alert',
-    watch: 'cp-cash-status-incomplete',
+    watch: 'cp-cash-status-watch',
     healthy: 'cp-cash-status-healthy',
     insufficient_data: 'cp-cash-status-incomplete',
   }
@@ -409,18 +418,26 @@ export function DashboardPage(_props: DashboardPageProps) {
     return null
   }
   const actualCash = Number(d.cash_on_hand)
-  const chartData = fc
+  const chartForecast = activeChartForecastQuery.data
+  const chartData = chartForecast
     ? [
         {
-          date: fc.as_of,
+          date: chartForecast.as_of,
           projectedCash: actualCash,
         },
-        ...fc.daily.map((day) => ({
+        ...chartForecast.daily.map((day) => ({
           date: day.date,
           projectedCash: Number(day.closing_cash),
         })),
       ]
     : []
+  const chartCashValues = chartData.map((day) => day.projectedCash)
+  const reserveValue = Number(d.min_cash_reserve)
+  const chartMin = Math.min(0, reserveValue, ...chartCashValues)
+  const chartMax = Math.max(0, reserveValue, ...chartCashValues)
+  const chartPadding = Math.max((chartMax - chartMin) * 0.08, 1)
+  const chartDomain: [number, number] = [chartMin - chartPadding, chartMax + chartPadding]
+  const dateTickInterval = Math.max(0, Math.ceil(Math.max(0, chartData.length - 1) / 7) - 1)
   const upcomingPayments = fc ? getUpcomingPayments(fc) : []
   const cashOutlookHeading = d.incomplete_data
     ? language === 'bn'
@@ -447,36 +464,160 @@ export function DashboardPage(_props: DashboardPageProps) {
 
   return (
     <div className="cp-dashboard space-y-6 cp-enter">
-      <section className="glass-slate cp-command-banner rounded-3xl p-6 text-white sm:p-7">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`cp-cash-status-badge ${alertStyles[alert.status]} inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium`}>
-              <span className="cp-cash-status-icon" aria-hidden="true">
-                {alert.status !== 'healthy' ? (
-                  <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5">
-                    <path d="M10 2.5 18 17H2L10 2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                    <path d="M10 7v4m0 2.5v.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                  </svg>
-                ) : (
-                  <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5">
-                    <path d="m4.5 10.2 3.6 3.5 7.4-7.4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
+      <section className={`glass-slate cp-command-banner cp-command-banner--${alert.status} rounded-3xl p-6 text-white sm:p-7`}>
+        <div className="cp-command-layout">
+          <div className="cp-command-copy space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`cp-cash-status-badge ${alertStyles[alert.status]} inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium`}>
+                <span className="cp-cash-status-icon" aria-hidden="true">
+                  {alert.status === 'critical' ? (
+                    <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5">
+                      <path d="M10 2.5 18 17H2L10 2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                      <path d="M10 7v4m0 2.5v.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                    </svg>
+                  ) : alert.status === 'healthy' ? (
+                    <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5">
+                      <path d="m4.5 10.2 3.6 3.5 7.4-7.4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5">
+                      <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.6" />
+                      <path d="M10 6v4.5m0 2.5v.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                    </svg>
+                  )}
+                </span>
+                {alertLabels[alert.status]}
               </span>
-              {alertLabels[alert.status]}
-            </span>
+            </div>
+            <h1 className="cp-command-title text-2xl font-semibold tracking-tight sm:text-3xl">
+              {cashOutlookHeading}
+            </h1>
+            <p className="cp-command-description text-sm">{cashOutlookDescription}</p>
+            {alert.limited_data && alert.status !== 'insufficient_data' &&
+              <p className="cp-command-description text-sm">{bn(language, 'Forecast uses limited transaction history.', 'পূর্বাভাসে সীমিত লেনদেনের তথ্য ব্যবহৃত হয়েছে।')}</p>}
+            {alert.reasons.length > 0 && (
+              <ul className="cp-command-description list-disc space-y-1 pl-5 text-sm">
+                {alert.reasons.map((reason) => <li key={reason.code}>{describe(reason)}</li>)}
+              </ul>
+            )}
+            {alert.status === 'healthy' && (
+              <div className="cp-command-summary">
+                <div>
+                  <span>{bn(language, 'Current cash', 'বর্তমান নগদ')}</span>
+                  <strong>{formatMoney(d.cash_on_hand, d.currency, language)}</strong>
+                </div>
+                <div>
+                  <span>{bn(language, 'Required reserve', 'প্রয়োজনীয় সঞ্চয়')}</span>
+                  <strong>{formatMoney(d.min_cash_reserve, d.currency, language)}</strong>
+                </div>
+                <div>
+                  <span>{bn(language, 'Forecast date', 'পূর্বাভাসের তারিখ')}</span>
+                  <strong>
+                    {fc?.daily.length
+                      ? formatReadableDate(fc.daily[fc.daily.length - 1].date, language)
+                      : bn(language, 'Not available', 'পাওয়া যায়নি')}
+                  </strong>
+                </div>
+              </div>
+            )}
           </div>
-          <h1 className="cp-command-title text-2xl font-semibold tracking-tight sm:text-3xl">
-            {cashOutlookHeading}
-          </h1>
-          <p className="cp-command-description text-sm">{cashOutlookDescription}</p>
-          {alert.limited_data && alert.status !== 'insufficient_data' &&
-            <p className="cp-command-description text-sm">{bn(language, 'Forecast uses limited transaction history.', 'পূর্বাভাসে সীমিত লেনদেনের তথ্য ব্যবহৃত হয়েছে।')}</p>}
-          {alert.reasons.length > 0 && (
-            <ul className="cp-command-description list-disc space-y-1 pl-5 text-sm">
-              {alert.reasons.map((reason) => <li key={reason.code}>{describe(reason)}</li>)}
-            </ul>
-          )}
+          <div className={`cp-command-art cp-command-art--${alert.status}`} aria-hidden="true">
+            {alert.status === 'healthy' ? (
+              <svg viewBox="0 0 280 240" fill="none">
+                <defs>
+                  <linearGradient id="cash-shield-fill" x1="140" y1="25" x2="140" y2="205" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#52F2B1" stopOpacity=".78" />
+                    <stop offset="1" stopColor="#07966B" stopOpacity=".28" />
+                  </linearGradient>
+                  <filter id="cash-shield-glow" filterUnits="userSpaceOnUse" x="30" y="12" width="220" height="220" colorInterpolationFilters="sRGB">
+                    <feGaussianBlur stdDeviation="6" result="blur" />
+                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                  </filter>
+                </defs>
+                <g opacity=".36" fill="#13C98B">
+                  <rect x="208" y="88" width="14" height="78" rx="4" />
+                  <rect x="230" y="63" width="14" height="103" rx="4" />
+                  <rect x="252" y="38" width="14" height="128" rx="4" />
+                </g>
+                <ellipse cx="153" cy="143" rx="113" ry="43" stroke="#20E9AA" strokeOpacity=".64" />
+                <ellipse cx="153" cy="143" rx="96" ry="31" stroke="#20E9AA" strokeOpacity=".3" transform="rotate(-17 153 143)" />
+                <circle cx="60" cy="147" r="4" fill="#55FFC3" />
+                <circle cx="241" cy="144" r="4" fill="#55FFC3" />
+                <path d="M116 46c0-6 5-10 11-12l36-14 40 14c6 2 11 6 11 12v60c0 34-19 60-51 78l-8 5-8-5c-32-18-51-44-51-78V46Z" fill="url(#cash-shield-fill)" stroke="#77FFD0" strokeWidth="3" filter="url(#cash-shield-glow)" />
+                <path d="m131 97 20 20 39-42" stroke="#D8FFF0" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M110 52c14 8 30 12 48 12 19 0 36-4 50-12" stroke="#B4FFE1" strokeOpacity=".65" strokeWidth="2" />
+              </svg>
+            ) : alert.status === 'watch' || alert.status === 'insufficient_data' ? (
+              <svg viewBox="0 0 280 240" fill="none">
+                <defs>
+                  <linearGradient id="cash-calendar-fill" x1="142" y1="50" x2="142" y2="193" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#32DDA6" stopOpacity=".72" />
+                    <stop offset="1" stopColor="#087956" stopOpacity=".25" />
+                  </linearGradient>
+                  <filter id="cash-calendar-glow" filterUnits="userSpaceOnUse" x="42" y="24" width="214" height="212" colorInterpolationFilters="sRGB">
+                    <feGaussianBlur stdDeviation="5" result="blur" />
+                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                  </filter>
+                </defs>
+                <ellipse cx="147" cy="144" rx="109" ry="50" stroke="#20E9AA" strokeOpacity=".55" transform="rotate(-13 147 144)" />
+                <ellipse cx="147" cy="144" rx="92" ry="37" stroke="#20E9AA" strokeOpacity=".24" />
+                <circle cx="56" cy="133" r="3.5" fill="#55FFC3" />
+                <circle cx="236" cy="119" r="3.5" fill="#55FFC3" />
+                <g filter="url(#cash-calendar-glow)">
+                  <rect x="73" y="66" width="137" height="118" rx="19" fill="url(#cash-calendar-fill)" stroke="#73FFD0" strokeWidth="3" />
+                  <path d="M74 98h135" stroke="#A8FFE0" strokeOpacity=".76" strokeWidth="3" />
+                  <path d="M105 54v25m73-25v25" stroke="#78FFD1" strokeWidth="10" strokeLinecap="round" />
+                  <path d="M105 54v25m73-25v25" stroke="#D1FFED" strokeOpacity=".58" strokeWidth="2" strokeLinecap="round" />
+                  <g fill="#4CF0B6" stroke="#A5FFE0" strokeOpacity=".36">
+                    <rect x="93" y="116" width="20" height="19" rx="4" />
+                    <rect x="131" y="116" width="20" height="19" rx="4" />
+                    <rect x="169" y="116" width="20" height="19" rx="4" />
+                    <rect x="93" y="148" width="20" height="19" rx="4" />
+                    <rect x="131" y="148" width="20" height="19" rx="4" />
+                    <rect x="169" y="148" width="20" height="19" rx="4" />
+                  </g>
+                </g>
+                <g className="cp-command-art__attention">
+                  <circle cx="207" cy="164" r="29" fill="#073E32" stroke="#FFD166" strokeWidth="3" />
+                  <circle cx="207" cy="164" r="22" stroke="#FFD166" strokeOpacity=".45" />
+                  <path d="M207 151v14m0 7v.1" stroke="#FFE39A" strokeWidth="5" strokeLinecap="round" />
+                </g>
+              </svg>
+            ) : (
+              <svg viewBox="0 0 280 240" fill="none">
+                <defs>
+                  <linearGradient id="cash-wallet-fill" x1="145" y1="62" x2="145" y2="180" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#23C995" stopOpacity=".76" />
+                    <stop offset="1" stopColor="#075C48" stopOpacity=".32" />
+                  </linearGradient>
+                  <filter id="cash-wallet-glow" filterUnits="userSpaceOnUse" x="30" y="20" width="230" height="210" colorInterpolationFilters="sRGB">
+                    <feGaussianBlur stdDeviation="5" result="blur" />
+                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                  </filter>
+                </defs>
+                <g opacity=".38" fill="#13C98B">
+                  <rect x="194" y="93" width="13" height="70" rx="4" />
+                  <rect x="214" y="72" width="13" height="91" rx="4" />
+                  <rect x="234" y="53" width="13" height="110" rx="4" />
+                </g>
+                <path d="m169 39 24 20 22-9 24 28 20 18" stroke="#53F3B9" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="m247 93 12 3 1-13" stroke="#53F3B9" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                <ellipse cx="141" cy="174" rx="107" ry="30" stroke="#20E9AA" strokeOpacity=".5" />
+                <ellipse cx="141" cy="174" rx="88" ry="19" stroke="#20E9AA" strokeOpacity=".24" transform="rotate(-8 141 174)" />
+                <g filter="url(#cash-wallet-glow)">
+                  <path d="M67 83c0-10 8-18 18-18h106c12 0 21 9 21 21v75c0 12-9 21-21 21H79c-12 0-21-9-21-21V86c0-2 0-3 1-3h8Z" fill="url(#cash-wallet-fill)" stroke="#6AFFCA" strokeWidth="3" />
+                  <path d="M67 91c26 12 55 18 88 18 21 0 41-3 59-9" stroke="#B7FFE5" strokeOpacity=".65" strokeWidth="3" />
+                  <path d="M157 111h46c12 0 22 10 22 22v20c0 12-10 22-22 22h-46c-12 0-22-10-22-22v-20c0-12 10-22 22-22Z" fill="#075843" stroke="#46E9B2" strokeWidth="3" />
+                  <circle cx="164" cy="143" r="7" fill="#C5FFEC" />
+                </g>
+                <g className="cp-command-art__critical">
+                  <circle cx="229" cy="158" r="28" fill="#551C2C" stroke="#FF8A96" strokeWidth="3" />
+                  <circle cx="229" cy="158" r="21" stroke="#FF8A96" strokeOpacity=".5" />
+                  <path d="M229 145v15m0 8v.1" stroke="#FFF0F1" strokeWidth="5" strokeLinecap="round" />
+                </g>
+              </svg>
+            )}
+          </div>
         </div>
       </section>
 
@@ -536,89 +677,129 @@ export function DashboardPage(_props: DashboardPageProps) {
       </section>
 
       <section className="cp-dashboard-overview">
-        <article className="cp-forecast-panel glass-panel rounded-2xl p-4 sm:p-5">
+        <article className="cp-forecast-panel cp-cash-forecast-card glass-panel rounded-2xl p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-900">{bn(language, 'Cash forecast', 'নগদ পূর্বাভাস')}</h2>
-            <span className="text-xs text-slate-500">{language === 'bn' ? 'আগামী ১৪ দিন' : 'Next 14 days'}</span>
+            <select
+              aria-label={bn(language, 'Forecast period', 'পূর্বাভাসের সময়কাল')}
+              value={chartForecastDays}
+              onChange={(event) => {
+                const days = Number(event.currentTarget.value)
+                if (days === 7 || days === 14 || days === 30) setChartForecastDays(days)
+              }}
+              className="cp-cash-forecast-period"
+            >
+              <option value={7}>{bn(language, 'Next 7 days', 'আগামী ৭ দিন')}</option>
+              <option value={14}>{bn(language, 'Next 14 days', 'আগামী ১৪ দিন')}</option>
+              <option value={30}>{bn(language, 'Next 30 days', 'আগামী ৩০ দিন')}</option>
+            </select>
           </div>
 
           <div className="mt-4 h-56 w-full sm:h-60">
-            {forecastQuery.isLoading ? (
+            {activeChartForecastQuery.isLoading ? (
               <p className="flex h-full items-center justify-center text-sm text-slate-500">
                 {bn(language, 'Loading forecast...', 'পূর্বাভাস লোড হচ্ছে...')}
               </p>
-            ) : forecastQuery.isError ? (
+            ) : activeChartForecastQuery.isError ? (
               <p role="alert" className="flex h-full items-center justify-center text-sm text-rose-400">
-                {bn(language, 'Unable to load forecast', 'পূর্বাভাস লোড করা যায়নি')}: {bn(language, forecastQuery.error.message)}
+                {bn(language, 'Unable to load forecast', 'পূর্বাভাস লোড করা যায়নি')}: {bn(language, activeChartForecastQuery.error.message)}
               </p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="2 5" stroke="var(--border-glass)" vertical={false} />
+                <AreaChart data={chartData} margin={{ top: 8, right: 28, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="cpCashForecastFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#19A765" stopOpacity={0.2} />
+                      <stop offset="100%" stopColor="#19A765" stopOpacity={0.015} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 5" stroke="#E5ECE7" vertical={false} />
                   <XAxis
                     dataKey="date"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 10, fill: 'var(--ink-muted)' }}
+                    tick={{ fontSize: 10, fill: '#61736A' }}
                     tickFormatter={(value: string) => formatChartDate(value, false, language)}
-                    interval={Math.floor(chartData.length / 2)}
-                    minTickGap={12}
+                    interval={dateTickInterval}
+                    minTickGap={8}
                   />
                   <YAxis
                     width={58}
-                    domain={[Math.min(0, ...chartData.map((day) => day.projectedCash)), 'auto']}
+                    domain={chartDomain}
                     axisLine={false}
                     tickLine={false}
                     tickMargin={7}
-                    tick={{ fontSize: 10, fill: 'var(--ink-muted)' }}
+                    tick={{ fontSize: 10, fill: '#61736A' }}
                     tickFormatter={(value: number) => formatForecastAxisMoney(value, d.currency, language)}
                   />
                   <Tooltip
-                    cursor={{ stroke: 'var(--border-glass)', strokeWidth: 1 }}
+                    cursor={{ stroke: '#D6E3DB', strokeWidth: 1 }}
                     labelFormatter={(value) => formatChartDate(String(value), true, language)}
                     contentStyle={{
-                      backgroundColor: 'var(--bg-surface-strong)',
-                      color: 'var(--ink)',
+                      backgroundColor: '#FFFFFF',
+                      color: '#183226',
                       borderRadius: '10px',
-                      border: '1px solid var(--border-glass)',
+                      border: '1px solid #DCE7DF',
                       fontSize: '12px',
+                      boxShadow: '0 8px 24px rgba(27, 67, 45, 0.12)',
                     }}
                     formatter={(value) => [
                       formatDashboardMoney(String(value ?? 0), d.currency, language),
-                      bn(language, 'Projected Closing Cash'),
+                      bn(language, 'Cash on Hand', 'হাতে নগদ'),
                     ]}
                   />
-                  <ReferenceLine
-                    y={Number(d.min_cash_reserve)}
-                    stroke="#C69238"
-                    strokeDasharray="2 5"
-                    label={{
-                      value: `${bn(language, 'Reserve')} ${formatForecastAxisMoney(Number(d.min_cash_reserve), d.currency, language)}`,
-                      position: 'insideTopRight',
-                      fill: '#D8A64E',
-                      fontSize: 10,
-                    }}
-                  />
-                  <Line
+                  <Area
                     type="monotone"
                     dataKey="projectedCash"
-                    name={bn(language, 'Projected closing cash')}
-                    stroke="#8BD763"
+                    name={bn(language, 'Cash on Hand', 'হাতে নগদ')}
+                    stroke="#19A765"
                     strokeWidth={2.5}
-                    strokeDasharray="6 4"
+                    fill="url(#cpCashForecastFill)"
                     dot={false}
-                    activeDot={{ r: 4, fill: '#8BD763', stroke: 'var(--bg-surface-strong)', strokeWidth: 2 }}
+                    activeDot={{ r: 4, fill: '#19A765', stroke: '#FFFFFF', strokeWidth: 2 }}
                     isAnimationActive
                     animationDuration={700}
                   />
-                </LineChart>
+                  <ReferenceLine
+                    y={reserveValue}
+                    stroke="#168653"
+                    strokeDasharray="5 5"
+                    label={{
+                      value: `${bn(language, 'Reserve')} ${formatForecastAxisMoney(reserveValue, d.currency, language)}`,
+                      position: 'insideTopRight',
+                      fill: '#256B4A',
+                      fontSize: 9,
+                    }}
+                  />
+                  <Legend
+                    verticalAlign="bottom"
+                    align="left"
+                    height={24}
+                    content={() => (
+                      <div className="cp-cash-forecast-legend" role="list" aria-label={bn(language, 'Forecast legend', 'পূর্বাভাসের নির্দেশক')}>
+                        <span role="listitem">
+                          <i className="cp-cash-forecast-legend-cash" aria-hidden="true" />
+                          {bn(language, 'Cash on Hand', 'হাতে নগদ')}
+                        </span>
+                        <span role="listitem">
+                          <i className="cp-cash-forecast-legend-reserve" aria-hidden="true" />
+                          {bn(language, 'Reserve Level', 'সঞ্চয়ের লক্ষ্য')}
+                        </span>
+                      </div>
+                    )}
+                  />
+                </AreaChart>
               </ResponsiveContainer>
             )}
           </div>
 
-          {fc?.limited_data && (
+          {chartForecast?.limited_data && (
             <p className="mt-2 text-[11px] text-slate-500">
-              {bn(language, 'Limited data: less than 14 days of history.', 'তথ্য সীমিত: ১৪ দিনের কম সময়ের হিসাব আছে।')}
+              {bn(
+                language,
+                `Limited data: less than ${chartForecastDays} days of history.`,
+                `তথ্য সীমিত: ${formatNumber(chartForecastDays, language)} দিনের কম সময়ের হিসাব আছে।`,
+              )}
             </p>
           )}
         </article>

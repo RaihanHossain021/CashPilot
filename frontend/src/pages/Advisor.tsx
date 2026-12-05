@@ -18,6 +18,7 @@ import type {
   ScenarioRequestPayload,
 } from '../types'
 import { bn, localizeUnitText, useAppLanguage } from '../components/LanguageContext'
+import './Advisor.css'
 
 interface AdvisorPageProps {
   business: BusinessOut
@@ -240,14 +241,14 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
   const hasThread = exchanges.length > 0 || askMutation.isPending
 
   return (
-    <div className="cp-enter mx-auto flex h-[calc(100dvh-7.5rem)] max-w-6xl overflow-hidden rounded-2xl border border-[var(--border-glass)] bg-[var(--bg-surface)]">
+    <div className="cp-advisor-page cp-enter">
       {/* Chat Sessions Sidebar */}
       <aside
         className={`${
           showSidebarMobile ? 'flex' : 'hidden'
-        } md:flex h-full w-full md:w-64 shrink-0 flex-col overflow-hidden border-b md:border-b-0 md:border-r border-[var(--border-hairline)] bg-[var(--surface-secondary)]`}
+        } cp-advisor-sidebar md:flex h-full w-full shrink-0 flex-col overflow-hidden border-b md:border-b-0 md:border-r border-[var(--border-hairline)] bg-[var(--surface-secondary)]`}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] p-3">
+        <div className="cp-advisor-sidebar-top flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] p-3">
           <button
             type="button"
             onClick={handleNewChat}
@@ -265,10 +266,13 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2.5 space-y-4">
-          <div>
-            <div className="flex items-center justify-between px-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+        <div className="cp-advisor-sidebar-content flex-1 overflow-y-auto p-2.5 space-y-4">
+          <div className="cp-advisor-sessions-panel">
+            <div className="cp-advisor-section-heading flex items-center justify-between px-2">
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  <path d="M12 7v5l3 2m5-2a8 8 0 1 1-2.34-5.66M20 4v5h-5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
                 {bn(language, 'Chat sessions')}
               </p>
               {sessions.length > 0 && (
@@ -282,9 +286,19 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
               )}
             </div>
             {sessions.length === 0 ? (
-              <p className="mt-2 px-2 text-xs text-[var(--ink-muted)]">
-                {bn(language, 'No saved chats yet. Ask a question to start.')}
-              </p>
+              <div className="cp-advisor-empty-sessions">
+                <svg viewBox="0 0 120 90" fill="none" aria-hidden="true">
+                  <path d="M17 25a15 15 0 0 1 15-15h46a15 15 0 0 1 15 15v20a15 15 0 0 1-15 15H54L36 73V60h-4a15 15 0 0 1-15-15V25Z" fill="currentColor" opacity=".1" />
+                  <path d="M20 24a13 13 0 0 1 13-13h44a13 13 0 0 1 13 13v17a13 13 0 0 1-13 13H52L37 67V54h-4a13 13 0 0 1-13-13V24Z" stroke="currentColor" strokeWidth="2" />
+                  <circle cx="42" cy="33" r="4" fill="currentColor" />
+                  <circle cx="57" cy="33" r="4" fill="currentColor" />
+                  <circle cx="72" cy="33" r="4" fill="currentColor" />
+                  <path d="M60 49a12 12 0 0 1 12-12h25a12 12 0 0 1 12 12v12a12 12 0 0 1-12 12h-8l-11 9V73a12 12 0 0 1-18-10V49Z" fill="currentColor" opacity=".22" />
+                  <path d="M12 14l3 5m-6-2 5-1m83 1 2-5m2 8 5-2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+                <p className="font-semibold">{bn(language, 'No saved chats yet')}</p>
+                <p>{bn(language, 'Start a conversation with CashPilot for smart financial insights.')}</p>
+              </div>
             ) : (
               <div className="mt-1.5 space-y-1">
                 {sessions.map((s) => {
@@ -339,9 +353,13 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
           </div>
 
           {historyQuery.data && historyQuery.data.length > 0 && (
-            <div className="border-t border-[var(--border-hairline)] pt-3">
-              <div className="flex items-center justify-between px-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+            <div className="cp-advisor-audit-panel">
+              <div className="cp-advisor-section-heading flex items-center justify-between px-2">
+                <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <path d="M6 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20v-16.5Z" strokeLinejoin="round" />
+                    <path d="M14 3.5v4h4M9 15l2-2 2 1 3-4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                   {bn(language, 'Recent audit log')}
                 </p>
                 <button
@@ -397,9 +415,9 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
       </aside>
 
       {/* Main Conversation Column */}
-      <div className={`${showSidebarMobile ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 flex-1 flex-col`}>
+      <div className={`cp-advisor-chat-main ${showSidebarMobile ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 flex-1 flex-col`}>
         {/* Slim Header */}
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-5 py-3.5">
+        <header className="cp-advisor-chat-header flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -415,14 +433,107 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
             </span>
             <h1 className="text-base font-semibold tracking-tight text-[var(--ink)]">{bn(language, 'AI Advisor')}</h1>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-glass)] bg-[var(--surface-highlight)] px-3 py-1 text-xs font-medium text-[var(--accent)]">
+          <span className="cp-advisor-readonly inline-flex items-center gap-1.5 rounded-full border border-[var(--border-glass)] bg-[var(--surface-highlight)] px-3 py-1 text-xs font-medium text-[var(--accent)]">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
             {bn(language, 'Read-only · grounded in records')}
           </span>
         </header>
 
       {/* Conversation Thread */}
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+      <div className="cp-advisor-thread min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+        {!hasThread && (
+          <section className="cp-advisor-welcome" aria-label={bn(language, 'AI Advisor welcome')}>
+            <svg className="cp-advisor-waves" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 112C134 68 208 145 338 185c126 39 230-18 352-47 151-37 267 37 510-52v274H0V112Z" fill="#E0F5E7" />
+              <path d="M0 170c137-65 227 24 366 68 121 39 231 7 367-27 160-40 286-3 467-67v216H0V170Z" fill="#C5EED2" opacity=".92" />
+              <path d="M0 226c142-45 232 19 374 58 133 36 246 10 384-24 151-37 267-9 442-37v137H0V226Z" fill="#78D29A" opacity=".82" />
+              <path d="M0 277c133-32 233 13 365 43 159 36 287 3 425-23 157-30 262-4 410-15v78H0v-83Z" fill="#31B873" opacity=".7" />
+            </svg>
+            <div className="cp-advisor-welcome-copy">
+              <h2>
+                <span>{bn(language, 'Welcome to')}</span>
+                <strong>CashPilot!</strong>
+              </h2>
+              <p>{bn(language, 'Your AI Financial Advisor for smarter business decisions.')}</p>
+              <div className="cp-advisor-benefits">
+                <span>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M4 19V11m5 8V6m5 13v-5m5 5V3" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+                  </svg>
+                  <span>{bn(language, 'Get insights')}<small>{bn(language, 'from your data')}</small></span>
+                </span>
+                <span>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M12 3v2m0 14v2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42M3 12h2m14 0h2M5.64 18.36l1.42-1.42m9.88-9.88 1.42-1.42" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                    <circle cx="12" cy="12" r="4" fill="currentColor" />
+                  </svg>
+                  <span>{bn(language, 'Plan ahead')}<small>{bn(language, 'with confidence')}</small></span>
+                </span>
+                <span>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M12 2.8 20 6v5.2c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3.2Z" fill="currentColor" />
+                    <path d="m8.5 11.8 2.2 2.2 4.8-5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span>{bn(language, 'Grow your')}<small>{bn(language, 'business smarter')}</small></span>
+                </span>
+              </div>
+            </div>
+            <div className="cp-advisor-welcome-art" aria-hidden="true">
+              <svg viewBox="0 0 500 430" fill="none">
+                <defs>
+                  <linearGradient id="advisor-robot-shell" x1="227" y1="63" x2="397" y2="247" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#fff" />
+                    <stop offset="1" stopColor="#CFE9DB" />
+                  </linearGradient>
+                  <linearGradient id="advisor-robot-body" x1="252" y1="222" x2="370" y2="365" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#fff" />
+                    <stop offset="1" stopColor="#D8F0E2" />
+                  </linearGradient>
+                  <linearGradient id="advisor-robot-screen" x1="248" y1="91" x2="363" y2="187" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#0B4935" />
+                    <stop offset="1" stopColor="#082F28" />
+                  </linearGradient>
+                  <linearGradient id="advisor-chart" x1="52" y1="91" x2="176" y2="216" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#fff" stopOpacity=".96" />
+                    <stop offset="1" stopColor="#D9F3E2" stopOpacity=".92" />
+                  </linearGradient>
+                  <filter id="advisor-art-shadow" x="0" y="0" width="510" height="430" colorInterpolationFilters="sRGB">
+                    <feGaussianBlur stdDeviation="9" />
+                  </filter>
+                </defs>
+                <ellipse cx="302" cy="376" rx="129" ry="17" fill="#148B57" opacity=".16" filter="url(#advisor-art-shadow)" />
+                <g transform="rotate(-5 112 153)">
+                  <rect x="38" y="82" width="137" height="125" rx="22" fill="url(#advisor-chart)" stroke="#B9E6CC" strokeWidth="2" />
+                  <path d="M56 178h101M61 164l22-22 20 9 35-39" stroke="#77C99A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M128 112h10v10" stroke="#77C99A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  <rect x="65" y="152" width="10" height="18" rx="3" fill="#B1E4C4" />
+                  <rect x="91" y="138" width="10" height="32" rx="3" fill="#7ED39F" />
+                  <rect x="117" y="126" width="10" height="44" rx="3" fill="#4DC17E" />
+                </g>
+                <path d="M311 35v24" stroke="#168D58" strokeWidth="9" strokeLinecap="round" />
+                <circle cx="311" cy="29" r="16" fill="#20A667" stroke="#07864E" strokeWidth="3" />
+                <path d="M222 105c0-34 34-58 87-58s88 24 88 60v62c0 36-32 58-88 58s-87-22-87-58v-64Z" fill="url(#advisor-robot-shell)" stroke="#A8D9BC" strokeWidth="3" />
+                <rect x="240" y="92" width="139" height="100" rx="32" fill="url(#advisor-robot-screen)" />
+                <path d="M269 130c5-14 19-14 24 0m31 0c5-14 19-14 24 0" stroke="#D8FFF0" strokeWidth="7" strokeLinecap="round" />
+                <path d="M285 158c13 14 31 14 44 0" stroke="#8FE6B5" strokeWidth="5" strokeLinecap="round" />
+                <circle cx="399" cy="143" r="25" fill="#27A96B" stroke="#D7F1E1" strokeWidth="7" />
+                <path d="M246 230c0-16 13-29 29-29h70c16 0 29 13 29 29v107c0 15-12 27-27 27h-74c-15 0-27-12-27-27V230Z" fill="url(#advisor-robot-body)" stroke="#A8D9BC" strokeWidth="3" />
+                <rect x="269" y="234" width="83" height="69" rx="17" fill="#0C5B3D" />
+                <rect x="285" y="269" width="9" height="20" rx="3" fill="#78D89A" />
+                <rect x="301" y="256" width="9" height="33" rx="3" fill="#55CB83" />
+                <rect x="317" y="246" width="9" height="43" rx="3" fill="#35B970" />
+                <path d="M250 247l-29-8-20 23 36 30m133-44 24 8 19 29-39 18" stroke="#DDF2E5" strokeWidth="19" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M201 262c-8 4-9 13-2 18l12 8c8 5 17 2 19-5l-29-21Zm203 10c8 0 12 8 8 15l-9 14c-5 8-15 7-19 1l20-30Z" fill="#fff" stroke="#A8D9BC" strokeWidth="3" />
+                <path d="M272 360v27m62-27v27" stroke="#8DCDA5" strokeWidth="14" strokeLinecap="round" />
+                <path d="M251 390h42m21 0h42" stroke="#168D58" strokeWidth="13" strokeLinecap="round" />
+                <path d="m437 100 5 12 12 5-12 5-5 12-5-12-12-5 12-5 5-12Z" fill="#54C985" />
+                <circle cx="195" cy="80" r="5" fill="#77D59A" />
+                <circle cx="421" cy="205" r="4" fill="#9DE2B4" />
+              </svg>
+            </div>
+          </section>
+        )}
+
         {/* Chronological Exchanges */}
         {exchanges.map((item) => {
           const r = item.response
@@ -775,7 +886,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
       </div>
 
       {/* Pinned Composer */}
-      <div className="sticky bottom-0 z-20 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 sm:px-6 rounded-b-2xl">
+      <div className="cp-advisor-composer-dock sticky bottom-0 z-20 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 sm:px-6 rounded-b-2xl">
         {hasThread && (
           <div className="mb-2.5 flex gap-2 overflow-x-auto pb-1">
             {THEME_PROMPTS.slice(0, 4).map((item) => (
@@ -805,7 +916,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
             e.preventDefault()
             submitQuestion(question)
           }}
-          className={`flex items-end gap-2 rounded-full border bg-[var(--surface-secondary)] px-4 py-2 transition-colors ${
+          className={`cp-advisor-composer flex items-end gap-2 rounded-full border bg-[var(--surface-secondary)] px-4 py-2 transition-colors ${
             overLimit || askMutation.isError
               ? 'border-red-500/70'
               : 'border-[var(--border-glass)] focus-within:border-[var(--accent)] focus-within:ring-1 focus-within:ring-[var(--accent)]/40'
@@ -825,7 +936,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
               }
             }}
             style={{ background: 'transparent', border: 'none', boxShadow: 'none' }}
-            className="max-h-28 flex-1 resize-none !bg-transparent !border-0 !shadow-none py-1.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none disabled:opacity-60"
+            className="cp-advisor-message-input max-h-28 flex-1 resize-none !bg-transparent !border-0 !shadow-none py-1.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none disabled:opacity-60"
           />
           {showCounter && (
             <span
@@ -836,15 +947,16 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
               {question.length}/500
             </span>
           )}
-          <VoiceAssistantLauncher className="cp-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-glass)] bg-[var(--surface-secondary)] text-[var(--ink-muted)] hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]" />
+          <VoiceAssistantLauncher className="cp-advisor-microphone cp-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-glass)] bg-[var(--surface-secondary)] text-[var(--ink-muted)] hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]" />
           <button
             type="submit"
             disabled={askMutation.isPending || !question.trim() || overLimit}
             aria-label={bn(language, 'Send question')}
-            className="cp-btn cp-advisor-primary inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-semibold disabled:opacity-40"
+            className="cp-advisor-send cp-btn cp-advisor-primary inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-semibold disabled:opacity-40"
           >
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" className="h-4 w-4">
-              <path d="M10 15V5M5.5 9.5L10 5l4.5 4.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="m3 10 14-7-5 15-3.2-6.1L3 10Z" fill="currentColor" stroke="none" />
+              <path d="m8.8 11.9 4.1-4.1" stroke="white" strokeWidth="1.4" strokeLinecap="round" />
             </svg>
           </button>
         </form>

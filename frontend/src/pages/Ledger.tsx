@@ -38,6 +38,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
   const [discount, setDiscount] = useState('0')
   const [paidAmount, setPaidAmount] = useState('0')
   const [txDate, setTxDate] = useState(getTodayIso)
+  const [dueDate, setDueDate] = useState('')
   const [notes, setNotes] = useState('')
 
   useEffect(() => {
@@ -98,7 +99,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
         customer_id: txType === 'sale' && partyId ? partyId : null,
         supplier_id: txType === 'purchase' && partyId ? partyId : null,
         date: txDate,
-        due_date: null,
+        due_date: txType !== 'expense' && dueDate ? dueDate : null,
         discount,
         paid_amount: paidAmount || '0',
         expense_amount: txType === 'expense' ? expenseAmount : null,
@@ -120,6 +121,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
       setNotes('')
       setUnitPrice('')
       setExpenseAmount('')
+      setDueDate('')
       void queryClient.invalidateQueries()
     },
   })
@@ -199,6 +201,9 @@ export function LedgerPage({ business }: LedgerPageProps) {
             <span className="cp-ledger-entry-orbit-ring cp-ledger-entry-orbit-ring-outer" />
             <span className="cp-ledger-entry-orbit-ring cp-ledger-entry-orbit-ring-inner" />
             <span className="cp-ledger-entry-orbit-path">
+              <span className="cp-ledger-entry-orbit-dot" />
+            </span>
+            <span className="cp-ledger-entry-orbit-path cp-ledger-entry-orbit-path-reverse">
               <span className="cp-ledger-entry-orbit-dot" />
             </span>
             <span className="cp-ledger-entry-orbit-core">
@@ -377,7 +382,7 @@ export function LedgerPage({ business }: LedgerPageProps) {
                   </span>
                   <strong>{bn(language, 'Payment & schedule', 'পরিশোধ ও সময়সূচি')}</strong>
                 </div>
-                <div className="cp-ledger-entry-settlement-fields">
+                <div className={`cp-ledger-entry-settlement-fields${txType !== 'expense' ? ' cp-ledger-entry-settlement-fields--credit' : ''}`}>
                   <label className="block text-xs">
                     <span className="font-medium text-slate-700">{bn(language, 'Paid now')} ({business.currency})</span>
                     <LocalizedNumberInput
@@ -413,6 +418,18 @@ export function LedgerPage({ business }: LedgerPageProps) {
                       className="cp-input w-full rounded-xl px-3 py-2 text-sm"
                     />
                   </label>
+
+                  {txType !== 'expense' && (
+                    <label className="block text-xs">
+                      <span className="font-medium text-slate-700">{bn(language, 'Due date', 'নির্ধারিত তারিখ')}</span>
+                      <LocalizedDateInput
+                        min={todayIso}
+                        value={dueDate}
+                        onValueChange={setDueDate}
+                        className="cp-input w-full rounded-xl px-3 py-2 text-sm"
+                      />
+                    </label>
+                  )}
                 </div>
               </div>
 
@@ -559,9 +576,11 @@ export function LedgerPage({ business }: LedgerPageProps) {
       </section>
 
       {/* Opening Cash Modal */}
-      {showOpeningCash && createPortal((
+      {showOpeningCash && <>
+        <ContentAreaBackdrop variant="opening-cash" />
+        {createPortal((
         <div
-          className="cp-app-shell fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/45 p-4 backdrop-blur-sm"
+          className="cp-app-shell fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-transparent p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="opening-cash-title"
@@ -620,7 +639,8 @@ export function LedgerPage({ business }: LedgerPageProps) {
             {openingCashMutation.isError && <p role="alert" className="mt-3 text-xs text-red-700">{bn(language, openingCashMutation.error.message)}</p>}
           </div>
         </div>
-      ), document.body)}
+        ), document.body)}
+      </>}
 
       {/* Record Payment Modal */}
       {payingTx && <>

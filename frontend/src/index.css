@@ -1229,16 +1229,162 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   .cp-dashboard .cp-command-banner { animation: none !important; }
 }
 
+/* Cash outlook card: fixed emerald glass palette in both dashboard themes. */
+:root.cp-dark-theme .cp-dashboard .cp-command-banner,
+:root.cp-light-theme .cp-dashboard .cp-command-banner {
+  color: #F1FFF8;
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(0, 235, 169, 0.28), transparent 34%),
+    radial-gradient(ellipse at 100% 100%, rgba(0, 210, 146, 0.24), transparent 40%),
+    radial-gradient(ellipse at 68% 0%, rgba(18, 170, 127, 0.22), transparent 44%),
+    linear-gradient(128deg, #031B17 0%, #064033 43%, #03251F 72%, #07513A 100%);
+  border: 1px solid rgba(66, 236, 184, 0.52);
+  box-shadow: 0 20px 52px rgba(0, 24, 19, 0.5), 0 0 32px rgba(0, 214, 154, 0.2), inset 0 1px 0 rgba(220, 255, 242, 0.24), inset 1px 0 0 rgba(130, 255, 213, 0.16);
+}
+.cp-dashboard .cp-command-banner::before {
+  background:
+    radial-gradient(ellipse 70% 105% at 108% -6%, transparent 61%, rgba(68, 255, 198, 0.3) 61.3%, transparent 61.9%, transparent 72%, rgba(68, 255, 198, 0.17) 72.3%, transparent 72.9%),
+    radial-gradient(ellipse 64% 94% at 108% -4%, transparent 78%, rgba(68, 255, 198, 0.13) 78.3%, transparent 78.9%),
+    radial-gradient(ellipse at 0% 48%, rgba(62, 255, 196, 0.24), transparent 30%),
+    radial-gradient(ellipse at 86% 0%, rgba(0, 219, 158, 0.2), transparent 36%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.1), transparent 40%, rgba(0, 226, 161, 0.055));
+}
+.cp-dashboard .cp-command-banner::after {
+  top: auto;
+  right: -11%;
+  bottom: -69%;
+  width: 82%;
+  height: 138%;
+  border-color: rgba(57, 242, 183, 0.4);
+  border-radius: 50%;
+  background: linear-gradient(155deg, rgba(45, 237, 177, 0.09), transparent 58%);
+  box-shadow:
+    0 0 0 15px rgba(57, 242, 183, 0.075),
+    0 0 0 32px rgba(57, 242, 183, 0.045),
+    0 0 0 52px rgba(57, 242, 183, 0.025),
+    0 0 48px rgba(0, 214, 154, 0.2);
+  transform: rotate(-13deg);
+}
+.cp-dashboard .cp-command-banner > .cp-command-layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(13rem, 19rem);
+  align-items: center;
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+  min-height: 15rem;
+}
+.cp-dashboard .cp-command-copy { min-width: 0; }
+.cp-dashboard .cp-command-title {
+  max-width: 100%;
+  color: #F1FFF8;
+}
+.cp-dashboard .cp-command-description { color: rgba(223, 247, 237, 0.82); }
+.cp-dashboard .cp-command-description li::marker { color: #3DE8AE; }
+.cp-dashboard .cp-command-art {
+  display: flex;
+  width: 100%;
+  max-width: 19rem;
+  align-items: center;
+  justify-content: center;
+  justify-self: end;
+  filter: drop-shadow(0 0 16px rgba(0, 220, 159, 0.18));
+}
+.cp-dashboard .cp-command-art svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cp-dashboard .cp-command-art__critical { filter: drop-shadow(0 0 10px rgba(255, 107, 121, 0.72)); }
+.cp-dashboard .cp-command-art__attention { filter: drop-shadow(0 0 10px rgba(255, 198, 76, 0.7)); }
+.cp-dashboard .cp-command-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(70, 234, 183, 0.28);
+}
+.cp-dashboard .cp-command-summary > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.cp-dashboard .cp-command-summary > div + div {
+  padding-left: 1rem;
+  border-left: 1px solid rgba(70, 234, 183, 0.3);
+}
+.cp-dashboard .cp-command-summary span {
+  color: rgba(198, 236, 219, 0.78);
+  font-size: 0.75rem;
+}
+.cp-dashboard .cp-command-summary strong {
+  color: #F1FFF8;
+  font-size: clamp(0.9rem, 1.5vw, 1.2rem);
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.cp-dashboard .cp-cash-status-watch {
+  border: 1px solid rgba(255, 198, 76, 0.86);
+  background: linear-gradient(135deg, #785111, #A87519);
+  color: #FFF4D3;
+  box-shadow: 0 0 18px rgba(255, 188, 54, 0.22), inset 0 1px 0 rgba(255, 246, 202, 0.24);
+}
+.cp-dashboard .cp-cash-status-watch .cp-cash-status-icon {
+  color: #FFE08A;
+  background: rgba(255, 224, 138, 0.14);
+}
+.cp-dashboard .cp-cash-status-healthy {
+  border: 1px solid rgba(109, 255, 174, 0.78);
+  background: linear-gradient(135deg, #087A53, #0E9A64);
+  color: #E8FFF2;
+  box-shadow: 0 0 18px rgba(74, 246, 155, 0.2), inset 0 1px 0 rgba(226, 255, 239, 0.25);
+}
+.cp-dashboard .cp-cash-status-healthy .cp-cash-status-icon {
+  color: #C2FFD8;
+  background: rgba(172, 255, 205, 0.18);
+}
+.cp-dashboard .cp-cash-status-incomplete {
+  border-color: rgba(76, 222, 189, 0.58);
+  background: rgba(6, 73, 56, 0.76);
+  color: #DFFEF2;
+}
+.cp-dashboard .cp-cash-status-incomplete .cp-cash-status-icon { color: #7CF2CF; }
+
+@media (max-width: 760px) {
+  .cp-dashboard .cp-command-banner > .cp-command-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem);
+    gap: 1rem;
+  }
+}
+@media (max-width: 560px) {
+  .cp-dashboard .cp-command-banner > .cp-command-layout { display: block; min-height: 0; }
+  .cp-dashboard .cp-command-copy { position: relative; z-index: 1; }
+  .cp-dashboard .cp-command-art {
+    position: absolute;
+    z-index: 0;
+    right: -1.25rem;
+    bottom: -1rem;
+    width: 9.5rem;
+    opacity: 0.28;
+  }
+  .cp-dashboard .cp-command-summary {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+    padding-right: 1.25rem;
+  }
+  .cp-dashboard .cp-command-summary > div + div { padding-left: 0; border-left: 0; }
+}
+
 /* Warning treatment stays confined to the small status badge, never the banner surface. */
 .cp-dashboard .cp-cash-status-alert {
-  background: #7F1D2D;
-  border-color: #B84050;
-  color: #FFFFFF;
-  box-shadow: 0 4px 15px rgba(127, 29, 45, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(135deg, rgba(111, 24, 48, 0.96), rgba(71, 15, 34, 0.96));
+  border-color: rgba(255, 105, 129, 0.76);
+  color: #FFF4F6;
+  box-shadow: 0 0 22px rgba(255, 54, 91, 0.34), 0 5px 16px rgba(73, 8, 24, 0.32), inset 0 1px 0 rgba(255, 222, 229, 0.22);
 }
 .cp-dashboard .cp-cash-status-alert .cp-cash-status-icon {
-  color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.12);
+  color: #FFF4F6;
+  background: rgba(255, 147, 165, 0.19);
+  box-shadow: inset 0 0 0 1px rgba(255, 198, 208, 0.26), 0 0 12px rgba(255, 54, 91, 0.26);
 }
 
 .cp-dashboard .cp-kpi-label { min-width: 0; }
@@ -1877,6 +2023,8 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   -webkit-backdrop-filter: blur(10px);
 }
 .cp-content-area-backdrop-signout { background: rgba(2, 6, 23, 0.4); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.cp-content-area-backdrop-opening-cash { background: rgba(2, 8, 10, 0.45); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.cp-workspace-main.cp-opening-cash-blurred { filter: blur(4px); }
 
 /* Unified Landing / Inventory theme across Transactions, Parties, Advisor & Scenario Lab */
 :root.cp-light-theme .cp-app-shell .glass-panel,
@@ -1972,14 +2120,18 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
 }
 
 .cp-dashboard .cp-command-banner {
-  background: #18392c !important;
-  border: 0 !important;
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(0, 235, 169, 0.28), transparent 34%),
+    radial-gradient(ellipse at 100% 100%, rgba(0, 210, 146, 0.24), transparent 40%),
+    radial-gradient(ellipse at 68% 0%, rgba(18, 170, 127, 0.22), transparent 44%),
+    linear-gradient(128deg, #031B17 0%, #064033 43%, #03251F 72%, #07513A 100%) !important;
+  border: 1px solid rgba(66, 236, 184, 0.52) !important;
   border-radius: 18px !important;
-  box-shadow: 0 14px 34px rgba(23, 49, 37, .12) !important;
+  box-shadow: 0 20px 52px rgba(0, 24, 19, 0.5), 0 0 32px rgba(0, 214, 154, 0.2), inset 0 1px 0 rgba(220, 255, 242, 0.24), inset 1px 0 0 rgba(130, 255, 213, 0.16) !important;
 }
 
 .cp-dashboard .cp-command-banner::before,
-.cp-dashboard .cp-command-banner::after { display: none !important; }
+.cp-dashboard .cp-command-banner::after { display: block !important; }
 .cp-dashboard .cp-command-title { font-size: clamp(1.55rem, 2.5vw, 2.35rem); letter-spacing: -.035em; }
 .cp-dashboard .cp-command-description { color: #d2e0d6; max-width: 48rem; }
 
@@ -2012,7 +2164,13 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   --cp-dashboard-line: #304137;
   --cp-dashboard-green: #95c8a3;
 }
-:root.cp-dark-theme .cp-dashboard .cp-command-banner { background: #1d3b2b !important; }
+:root.cp-dark-theme .cp-dashboard .cp-command-banner {
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(0, 235, 169, 0.28), transparent 34%),
+    radial-gradient(ellipse at 100% 100%, rgba(0, 210, 146, 0.24), transparent 40%),
+    radial-gradient(ellipse at 68% 0%, rgba(18, 170, 127, 0.22), transparent 44%),
+    linear-gradient(128deg, #031B17 0%, #064033 43%, #03251F 72%, #07513A 100%) !important;
+}
 :root.cp-dark-theme .cp-dashboard .cp-readiness-next { background: #20372a; color: #d0e4d5; }
 
 @media (max-width: 640px) {
@@ -2109,6 +2267,126 @@ html[lang="bn"] textarea {
 .cp-dashboard .cp-forecast-panel h2,
 .cp-dashboard .cp-upcoming-panel h2,
 .cp-dashboard .cp-readiness-panel h2 { font-size: 0.95rem; }
+.cp-dashboard .cp-cash-forecast-legend {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding-left: 0.25rem;
+  color: #526B60;
+  font-size: 0.68rem;
+  line-height: 1;
+}
+.cp-dashboard .cp-cash-forecast-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+.cp-dashboard .cp-cash-forecast-legend-cash {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #19A765;
+}
+.cp-dashboard .cp-cash-forecast-legend-reserve {
+  width: 1.25rem;
+  border-top: 2px dashed #168653;
+}
+.cp-dashboard .cp-cash-forecast-period {
+  height: 1.35rem;
+  padding: 0 0.7rem;
+  border: 1px solid #DCECE2;
+  border-radius: 9999px;
+  background: #F4F9F5;
+  color: #246346;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.cp-dashboard .cp-cash-forecast-period:focus-visible {
+  outline: 2px solid #6ABF8A;
+  outline-offset: 2px;
+}
+:root.cp-light-theme .cp-dashboard .cp-cash-forecast-card,
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card {
+  background: linear-gradient(145deg, #F8FCF9 0%, #F0F8F2 100%) !important;
+  color: #183226 !important;
+  border: 1px solid #D2E7D8 !important;
+  box-shadow: 0 10px 28px rgba(34, 101, 57, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+:root.cp-light-theme .cp-dashboard .cp-cash-forecast-card .cp-cash-forecast-period,
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .cp-cash-forecast-period {
+  background: #EAF6EE !important;
+  border-color: #CFE5D5 !important;
+  color: #205E3D !important;
+}
+:root.cp-light-theme .cp-dashboard .cp-cash-forecast-card h2,
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card h2 {
+  color: #1D6040 !important;
+}
+:root.cp-light-theme .cp-dashboard .cp-cash-forecast-card .text-slate-500,
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .text-slate-500,
+:root.cp-light-theme .cp-dashboard .cp-cash-forecast-card .recharts-cartesian-axis-tick-value,
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .recharts-cartesian-axis-tick-value {
+  color: #61736A !important;
+  fill: #61736A !important;
+}
+:root.cp-light-theme .cp-dashboard .cp-cash-forecast-card .recharts-cartesian-grid line,
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .recharts-cartesian-grid line {
+  stroke: #DDEBE1 !important;
+}
+:root.cp-light-theme .cp-dashboard .cp-cash-forecast-card .recharts-tooltip-wrapper .recharts-default-tooltip,
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .recharts-tooltip-wrapper .recharts-default-tooltip {
+  background: #F7FCF8 !important;
+  border-color: #D2E6D8 !important;
+  color: #183226 !important;
+  box-shadow: 0 8px 24px rgba(27, 87, 47, 0.13) !important;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card {
+  background: linear-gradient(145deg, #123D2A 0%, #0A2D1E 100%) !important;
+  color: #E5F5E9 !important;
+  border-color: #2E6846 !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(183, 238, 199, 0.08) !important;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .cp-cash-forecast-period {
+  background: #174A33 !important;
+  border-color: #397653 !important;
+  color: #D8F1DF !important;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card h2 {
+  color: #E2F5E8 !important;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .text-slate-500,
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .recharts-cartesian-axis-tick-value {
+  color: #B2D3BA !important;
+  fill: #B2D3BA !important;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .recharts-cartesian-grid line {
+  stroke: #2C5940 !important;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .cp-cash-forecast-legend {
+  color: #BBDCC4;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .cp-cash-forecast-legend-cash {
+  background: #50D184;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .cp-cash-forecast-legend-reserve {
+  border-top-color: #79CB92;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .recharts-area-curve {
+  stroke: #52D185 !important;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .recharts-reference-line line {
+  stroke: #73C98D !important;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .recharts-reference-line text {
+  fill: #B9DCC2 !important;
+}
+:root.cp-dark-theme .cp-dashboard .cp-cash-forecast-card .recharts-tooltip-wrapper .recharts-default-tooltip {
+  background: #123B29 !important;
+  border-color: #397653 !important;
+  color: #E5F5E9 !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35) !important;
+}
 .cp-dashboard .cp-forecast-panel,
 .cp-dashboard .cp-upcoming-panel {
   min-width: 0;
@@ -2148,7 +2426,19 @@ html[lang="bn"] textarea {
 :root.cp-light-theme .cp-dashboard .cp-readiness-status.green { color: #087B5C; }
 :root.cp-light-theme .cp-dashboard .cp-readiness-status.amber { color: #9B640B; }
 :root.cp-light-theme .cp-dashboard .cp-readiness-status.red { color: #B83D54; }
-:root.cp-light-theme .cp-dashboard .cp-command-banner { background: var(--accent) !important; }
+:root.cp-light-theme .cp-dashboard .cp-command-banner {
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(0, 235, 169, 0.28), transparent 34%),
+    radial-gradient(ellipse at 100% 100%, rgba(0, 210, 146, 0.24), transparent 40%),
+    radial-gradient(ellipse at 68% 0%, rgba(18, 170, 127, 0.22), transparent 44%),
+    linear-gradient(128deg, #031B17 0%, #064033 43%, #03251F 72%, #07513A 100%) !important;
+}
+.cp-dashboard .cp-command-title { color: #F1FFF8 !important; }
+.cp-dashboard .cp-command-description { color: rgba(236, 255, 248, 0.88) !important; }
+.cp-dashboard .cp-command-amount {
+  color: #4AF0B1 !important;
+  text-shadow: 0 0 14px rgba(0, 231, 161, 0.28);
+}
 
 .cp-dashboard .cp-cash-status-incomplete {
   border-color: rgba(245, 205, 131, 0.5);
@@ -2611,9 +2901,13 @@ html[lang="bn"] textarea {
   animation: cp-ledger-entry-orbit 6s linear infinite;
   will-change: transform;
 }
+.cp-ledger-entry-orbit-path-reverse {
+  animation-direction: reverse;
+  animation-delay: -3s;
+}
 .cp-ledger-entry-orbit-dot {
   position: absolute;
-  top: -0.22rem;
+  top: calc(-0.225rem + 0.5px);
   left: 50%;
   width: 0.45rem;
   height: 0.45rem;
@@ -2793,6 +3087,10 @@ html[lang="bn"] textarea {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
 }
+.cp-ledger-entry-settlement .cp-ledger-entry-settlement-fields--credit {
+  grid-template-columns: repeat(4, minmax(8rem, 1fr));
+  overflow-x: auto;
+}
 .cp-ledger-entry-notes-submit {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
@@ -2928,5 +3226,19 @@ html[lang="bn"] textarea {
   .cp-ledger-entry-details,
   .cp-ledger-entry-settlement-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:root.cp-light-theme .cp-business-profile .cp-profile-section {
+  background: #F0F7F2 !important;
+  border-color: #D1E4D7 !important;
+  box-shadow: 0 12px 28px rgba(28, 61, 49, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.82) !important;
+}
+:root.cp-light-theme .cp-business-profile .cp-profile-section h2 {
+  color: #236B47;
+}
+@media (max-width: 760px) {
+  .cp-ledger-entry-orbit-dot {
+    top: calc(-0.15rem + 0.5px);
   }
 }

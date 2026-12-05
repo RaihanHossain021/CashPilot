@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 
 interface ContentAreaBackdropProps {
   onMouseDown?: () => void
-  variant?: 'default' | 'signout'
+  variant?: 'default' | 'signout' | 'opening-cash'
 }
 
 interface BackdropBounds {
@@ -27,6 +27,14 @@ function readBounds(): BackdropBounds | null {
 
 export function ContentAreaBackdrop({ onMouseDown, variant = 'default' }: ContentAreaBackdropProps) {
   const [bounds, setBounds] = useState<BackdropBounds | null>(readBounds)
+
+  useLayoutEffect(() => {
+    if (variant !== 'opening-cash') return
+    const main = document.querySelector('.cp-workspace-main')
+    if (!main) return
+    main.classList.add('cp-opening-cash-blurred')
+    return () => main.classList.remove('cp-opening-cash-blurred')
+  }, [variant])
 
   useLayoutEffect(() => {
     const main = document.querySelector('.cp-workspace-main')
@@ -57,7 +65,7 @@ export function ContentAreaBackdrop({ onMouseDown, variant = 'default' }: Conten
 
   return createPortal(
     <div
-      className={`cp-content-area-backdrop${variant === 'signout' ? ' cp-content-area-backdrop-signout' : ''}`}
+      className={`cp-content-area-backdrop${variant === 'signout' ? ' cp-content-area-backdrop-signout' : variant === 'opening-cash' ? ' cp-content-area-backdrop-opening-cash' : ''}`}
       style={{ top: bounds.top, left: bounds.left, right: bounds.right }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onMouseDown?.()
