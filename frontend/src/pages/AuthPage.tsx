@@ -1,9 +1,10 @@
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { ApiError, api, setStoredToken } from '../api'
 import { CursorSpotlight } from '../components/CursorSpotlight'
-import { GoogleSignInButton } from '../components/GoogleSignInButton'
+import { GOOGLE_BUTTON_MAX_WIDTH, GoogleSignInButton } from '../components/GoogleSignInButton'
+import './landing.css'
 import { RevealOnScroll } from '../components/RevealOnScroll'
 import { bn, localizeDigits, normalizeDigits, useAppLanguage } from '../components/LanguageContext'
 import { LocalizedNumberInput } from '../components/LocalizedNumberInput'
@@ -357,7 +358,10 @@ export function AuthPage({
       }
 
   const scrollToSection = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    document.getElementById(id)?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    })
   }
 
   const activeScenarioObj =
@@ -366,14 +370,15 @@ export function AuthPage({
   return (
     <div
       style={{ backgroundColor: t.bg, color: t.ink }}
-      className="min-h-screen transition-colors duration-200"
+      className="cp-landing min-h-screen transition-colors duration-200"
     >
+      <a className="cp-landing-skip" href="#access">{bn(language, 'Skip to main content', 'মূল অংশে যান')}</a>
       {/* Top Navbar */}
       <header
         style={{ backgroundColor: t.navBg, borderColor: t.border }}
         className="sticky top-0 z-30 border-b backdrop-blur-md"
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
+        <div className="cp-landing-wrap cp-landing-nav flex items-center justify-between">
           <a href="#access" className="flex items-center gap-2.5">
             <span
               style={{ backgroundColor: t.accentSoft, color: t.accent }}
@@ -388,7 +393,7 @@ export function AuthPage({
             <span className="text-base font-bold tracking-tight">CashPilot</span>
           </a>
 
-          <nav className="hidden md:flex items-center gap-7 text-xs font-medium">
+          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium">
             <button
               type="button"
               onClick={() => scrollToSection('how-it-works')}
@@ -415,7 +420,7 @@ export function AuthPage({
             </button>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="cp-landing-nav-actions flex items-center">
             <button
               type="button"
               onClick={toggleLanguage}
@@ -447,8 +452,8 @@ export function AuthPage({
               type="button"
               onClick={() => {
                 setMode('login')
-                scrollToSection('access')
-                window.setTimeout(() => emailInputRef.current?.focus(), 250)
+                scrollToSection('sign-in')
+                emailInputRef.current?.focus({ preventScroll: true })
               }}
               style={{ backgroundColor: t.accent, color: t.accentInk }}
               className="rounded-lg px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-90"
@@ -460,22 +465,25 @@ export function AuthPage({
       </header>
 
       {/* Hero + Access Section */}
-      <section id="access" className="mx-auto max-w-6xl px-5 py-10 lg:py-14">
-        <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+      <main id="access" tabIndex={-1}>
+      <section className="cp-landing-wrap cp-landing-hero" aria-labelledby="landing-title">
+        <div className="cp-landing-hero-grid" style={GOOGLE_CLIENT_ID ? {
+          '--landing-auth-content-width': `${GOOGLE_BUTTON_MAX_WIDTH}px`,
+        } as CSSProperties : undefined}>
           {/* Left Hero Column */}
-          <div className="lg:col-span-7 flex flex-col justify-between gap-6">
-            <div className="space-y-4">
+          <div className="cp-landing-intro">
+            <div className="cp-landing-copy cp-auth-panel-in">
               <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
                 <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
                 <span>{bn(language, 'The cash-flow workspace')}</span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight leading-[1.06]">
-                {bn(language, 'Know where your')} <br />
+              <h1 id="landing-title" className="cp-landing-title font-bold">
+                {bn(language, 'Know where your')}{' '}
                 <span style={{ color: t.accent }}>{bn(language, 'cash is going.')}</span>
               </h1>
 
-              <p style={{ color: t.muted }} className="max-w-lg text-sm sm:text-base leading-relaxed">
+              <p style={{ color: t.muted }} className="cp-landing-lead">
                 {bn(language, 'Track what comes in and goes out, see cash gaps early, and find money tied up in stock before you borrow.')}
               </p>
             </div>
@@ -483,11 +491,11 @@ export function AuthPage({
             {/* Illustrative Forecast Card (Previous Cash-flow overview style) */}
             <div
               style={{ backgroundColor: t.card, borderColor: t.border }}
-              className="rounded-2xl border p-5 sm:p-6"
+              className="cp-landing-preview cp-landing-card rounded-2xl border"
               role="img"
               aria-label={bn(language, 'Illustrative cash-flow analytics overview')}
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p
                     style={{ color: t.accent }}
@@ -495,23 +503,20 @@ export function AuthPage({
                   >
                     {bn(language, 'Cash-flow overview')}
                   </p>
-                  <p style={{ color: t.muted }} className="mt-0.5 text-xs">
-                    {bn(language, 'Illustrative analytics view')}
-                  </p>
                 </div>
                 <span
                   style={{ borderColor: t.border, backgroundColor: t.accentSoft, color: t.accent }}
                   className="rounded-full border px-3 py-1 text-[11px] font-medium"
                 >
-                  {bn(language, '14–30 day outlook')}
+                  {bn(language, '7, 14 or 30 days', '৭, ১৪ বা ৩০ দিন')}
                 </span>
               </div>
 
-              <div className="mt-4">
+              <div className="mt-3">
                 <svg
                   viewBox="0 0 680 150"
                   preserveAspectRatio="none"
-                  className="w-full h-28 sm:h-32 overflow-visible"
+                  className="cp-landing-chart w-full"
                   aria-hidden="true"
                 >
                   <defs>
@@ -539,6 +544,7 @@ export function AuthPage({
                     fill="none"
                     stroke={t.accent}
                     strokeWidth="2.6"
+                    vectorEffect="non-scaling-stroke"
                     strokeLinecap="round"
                   />
                   <rect x="596" y="91" width="17" height="59" rx="5" fill="url(#authOverviewBar)" />
@@ -547,46 +553,30 @@ export function AuthPage({
                 </svg>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div
-                  style={{ backgroundColor: t.inputBg, borderColor: t.border }}
-                  className="rounded-xl border px-3.5 py-2.5"
-                >
+              <div style={{ borderColor: t.border }} className="cp-landing-chart-key mt-3 flex flex-wrap border-t pt-3">
                   <div className="flex items-center gap-2">
                     <span
                       style={{ backgroundColor: t.accent }}
-                      className="inline-block h-2 w-2 rounded-full"
+                      className="inline-block h-2 w-2 shrink-0 rounded-full"
                     />
                     <span className="text-xs font-semibold">{bn(language, 'Available cash')}</span>
                   </div>
-                  <p style={{ color: t.muted }} className="mt-1 pl-4 text-[11px]">
-                    Current balance overview
-                  </p>
-                </div>
-                <div
-                  style={{ backgroundColor: t.inputBg, borderColor: t.border }}
-                  className="rounded-xl border px-3.5 py-2.5"
-                >
                   <div className="flex items-center gap-2">
                     <span
                       style={{ backgroundColor: t.indigo }}
-                      className="inline-block h-2 w-2 rounded-full"
+                      className="inline-block h-2 w-2 shrink-0 rounded-full"
                     />
                     <span className="text-xs font-semibold">{bn(language, 'Upcoming cash gaps')}</span>
                   </div>
-                  <p style={{ color: t.muted }} className="mt-1 pl-4 text-[11px]">
-                    Forecast from your records
-                  </p>
-                </div>
               </div>
             </div>
           </div>
 
           {/* Right Sign-in / Create Account Card */}
-          <div className="lg:col-span-5 flex flex-col">
+          <div id="sign-in" className="cp-landing-access">
             <div
               style={{ backgroundColor: t.card, borderColor: t.border }}
-              className="flex flex-1 flex-col justify-between rounded-2xl border p-6 sm:p-7"
+              className="cp-landing-card cp-landing-form rounded-2xl border"
             >
               <div
                 style={{ backgroundColor: t.accentSoft, color: t.accent }}
@@ -610,7 +600,7 @@ export function AuthPage({
               {/* Segmented Toggle */}
               <div
                 style={{ backgroundColor: t.pillBg }}
-                className="mt-5 grid grid-cols-2 rounded-xl p-1"
+                className="mt-4 grid grid-cols-2 rounded-xl p-1"
               >
                 <button
                   type="button"
@@ -649,7 +639,7 @@ export function AuthPage({
               </div>
 
               <form
-                className="mt-5 space-y-4"
+                className="mt-4 space-y-3.5"
                 onInput={() => {
                   authMutation.reset()
                   verificationMutation.reset()
@@ -683,7 +673,7 @@ export function AuthPage({
                   </label>
                 )}
 
-                <label className="block text-xs font-medium">
+                <label className="block text-sm font-medium">
                   <span>{bn(language, 'Email address')}</span>
                   <input
                     ref={emailInputRef}
@@ -761,14 +751,14 @@ export function AuthPage({
                 )}
 
                 {!awaitingEmailVerification && (
-                  <label className="block text-xs font-medium">
+                  <label className="block text-sm font-medium">
                   <span>{bn(language, 'Password')}</span>
                   <div
                     style={{
                       backgroundColor: t.inputBg,
                       borderColor: t.border,
                     }}
-                    className="mt-1.5 flex items-center rounded-xl border px-3.5"
+                    className="cp-landing-password mt-1.5 flex items-center rounded-xl border px-3.5"
                   >
                     <input
                       type={showPassword ? 'text' : 'password'}
@@ -779,7 +769,7 @@ export function AuthPage({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       style={{ color: t.ink }}
-                      className="w-full bg-transparent py-2.5 text-sm focus:outline-none"
+                      className="min-w-0 w-full bg-transparent py-2.5 text-sm focus:outline-none"
                     />
                     <button
                       type="button"
@@ -854,8 +844,8 @@ export function AuthPage({
                 </button>
               </form>
 
-              <div className="mt-5">
-                <div className="mb-4 flex items-center gap-3 text-[10px] uppercase tracking-[0.16em]" style={{ color: t.muted }}>
+              <div className="mt-4">
+                <div className="mb-2.5 flex items-center gap-3 text-xs" style={{ color: t.muted }}>
                   <span className="h-px flex-1" style={{ backgroundColor: t.border }} />
                   {bn(language, 'or continue with')}
                   <span className="h-px flex-1" style={{ backgroundColor: t.border }} />
@@ -879,7 +869,7 @@ export function AuthPage({
                 )}
               </div>
 
-              <div style={{ borderColor: t.border }} className="mt-5 border-t pt-4">
+              <div style={{ borderColor: t.border }} className="mt-3.5 border-t pt-3.5">
                 <button
                   type="button"
                   onClick={() => demoMutation.mutate()}
@@ -904,28 +894,22 @@ export function AuthPage({
       <section
         id="how-it-works"
         style={{ borderColor: t.border }}
-        className="mx-auto max-w-6xl border-t px-5 py-16"
+        className="cp-landing-wrap cp-landing-section"
       >
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <div className="cp-landing-section-grid grid grid-cols-1 lg:grid-cols-12">
           <div className="lg:col-span-5 space-y-4">
             <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
               <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
               <span>{bn(language, 'How it works')}</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+            <h2 className="cp-landing-heading font-bold">
               {bn(language, 'From your daily records to a decision.')}
             </h2>
-            <p style={{ color: t.muted }} className="text-sm leading-relaxed">
-              {bn(language, 'Three steps, all based on the records you enter. Nothing is guessed.')}
-            </p>
           </div>
 
           <div style={{ borderColor: t.border }} className="lg:col-span-7 divide-y border-t border-b">
-            <div style={{ borderColor: t.border }} className="grid grid-cols-12 gap-4 py-6">
-              <div className="col-span-2 text-2xl font-bold tabular-nums" style={{ color: t.accent }}>
-                01
-              </div>
-              <div className="col-span-10 space-y-1.5">
+            <div style={{ borderColor: t.border }} className="cp-landing-step">
+              <div className="space-y-1.5">
                 <h3 className="text-base font-semibold">{bn(language, 'Record')}</h3>
                 <p className="text-sm">
                   {bn(language, 'Log sales, purchases, expenses, returns and partial payments as they happen.')}
@@ -936,11 +920,8 @@ export function AuthPage({
               </div>
             </div>
 
-            <div style={{ borderColor: t.border }} className="grid grid-cols-12 gap-4 py-6">
-              <div className="col-span-2 text-2xl font-bold tabular-nums" style={{ color: t.indigo }}>
-                02
-              </div>
-              <div className="col-span-10 space-y-1.5">
+            <div style={{ borderColor: t.border }} className="cp-landing-step">
+              <div className="space-y-1.5">
                 <h3 className="text-base font-semibold">{bn(language, 'Forecast')}</h3>
                 <p className="text-sm">{bn(language, 'See cash day by day for the next 7, 14 or 30 days.')}</p>
                 <p style={{ color: t.muted }} className="text-xs">
@@ -949,11 +930,8 @@ export function AuthPage({
               </div>
             </div>
 
-            <div style={{ borderColor: t.border }} className="grid grid-cols-12 gap-4 py-6">
-              <div className="col-span-2 text-2xl font-bold tabular-nums" style={{ color: t.amber }}>
-                03
-              </div>
-              <div className="col-span-10 space-y-1.5">
+            <div style={{ borderColor: t.border }} className="cp-landing-step">
+              <div className="space-y-1.5">
                 <h3 className="text-base font-semibold">{bn(language, 'Decide')}</h3>
                 <p className="text-sm">
                   {bn(language, 'Find out when cash falls below your reserve, why, and what can close the gap.')}
@@ -971,15 +949,15 @@ export function AuthPage({
       <section
         id="cash-picture"
         style={{ borderColor: t.border }}
-        className="mx-auto max-w-6xl border-t px-5 py-16"
+        className="cp-landing-wrap cp-landing-section"
       >
-        <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
+        <div className="cp-landing-section-grid grid grid-cols-1 items-end lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-3">
             <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
               <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
               <span>{bn(language, 'Cash picture')}</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+            <h2 className="cp-landing-heading font-bold">
               {bn(language, 'A profitable shop can still run out of cash.')}
             </h2>
           </div>
@@ -988,38 +966,30 @@ export function AuthPage({
           </p>
         </div>
 
-        {/* Proportional 4-segment bar */}
-        <div className="mt-10 space-y-2">
-          <div className="grid grid-cols-12 gap-1.5 h-16">
+        <div className="mt-8" aria-hidden="true">
+          <div className="grid h-10 grid-cols-4 gap-1.5 sm:h-14 lg:gap-6">
             <div
               style={{ backgroundColor: t.accent }}
-              className="col-span-4 rounded-lg"
-              title={bn(language, 'Cash on hand')}
+              className="rounded-lg"
             />
             <div
               style={{ backgroundColor: t.sageBar }}
-              className="col-span-3 rounded-lg"
-              title={bn(language, 'Customers owe you')}
+              className="rounded-lg"
             />
             <div
               style={{
                 backgroundImage: `repeating-linear-gradient(-45deg, ${t.amber}55, ${t.amber}55 6px, ${t.amber}22 6px, ${t.amber}22 12px)`,
               }}
-              className="col-span-3 rounded-lg"
-              title={bn(language, 'Tied up in slow stock')}
+              className="rounded-lg"
             />
             <div
               style={{ backgroundColor: t.periwinkle }}
-              className="col-span-2 rounded-lg"
-              title={bn(language, 'You owe suppliers')}
+              className="rounded-lg"
             />
           </div>
-          <p style={{ color: t.muted }} className="text-right text-[11px]">
-            {bn(language, 'Illustrative proportions')}
-          </p>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
             <div style={{ backgroundColor: t.accent }} className="h-[2px] w-full" />
             <h3 className="pt-2 text-sm font-semibold">{bn(language, 'Cash on hand')}</h3>
@@ -1055,19 +1025,19 @@ export function AuthPage({
       <section
         id="scenarios"
         style={{ borderColor: t.border }}
-        className="mx-auto max-w-6xl border-t px-5 py-16"
+        className="cp-landing-wrap cp-landing-section"
       >
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <div className="cp-landing-section-grid grid grid-cols-1 lg:grid-cols-12">
           <div className="lg:col-span-5 space-y-5">
             <div className="flex items-center gap-2 text-xs font-medium" style={{ color: t.accent }}>
               <span style={{ backgroundColor: t.accent }} className="inline-block h-[1.5px] w-4" />
               <span>{bn(language, 'Scenario Lab')}</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+            <h2 className="cp-landing-heading font-bold">
               {bn(language, 'Test a decision before you make it.')}
             </h2>
             <p style={{ color: t.muted }} className="text-sm leading-relaxed">
-              {bn(language, 'Each scenario changes one thing, reruns the same forecast, and shows how much the cash gap shrinks.')}
+              {bn(language, 'Change one thing at a time and see what happens to your cash forecast.', 'একবারে একটি বিষয় বদলে দেখুন নগদ পূর্বাভাস কীভাবে পরিবর্তিত হয়।')}
             </p>
 
             <div style={{ borderColor: t.border }} className="divide-y border-t border-b">
@@ -1078,14 +1048,15 @@ export function AuthPage({
                     key={sc.key}
                     type="button"
                     onClick={() => setActiveScenario(sc.key)}
+                    aria-pressed={selected}
                     style={{
                       borderColor: t.border,
                       backgroundColor: selected ? t.accentSoft : 'transparent',
                     }}
-                    className="grid w-full grid-cols-12 gap-3 px-2 py-3.5 text-left transition-colors"
+                    className="cp-landing-scenario-option w-full py-3 text-left transition-colors"
                   >
-                    <span className="col-span-5 text-xs font-semibold">{bn(language, sc.title)}</span>
-                    <span style={{ color: t.muted }} className="col-span-7 text-xs">
+                    <span className="text-sm font-semibold">{bn(language, sc.title)}</span>
+                    <span style={{ color: t.muted }} className="text-sm">
                       {bn(language, sc.desc)}
                     </span>
                   </button>
@@ -1097,7 +1068,7 @@ export function AuthPage({
           <div className="lg:col-span-7 space-y-5">
             <div
               style={{ backgroundColor: t.card, borderColor: t.border }}
-              className="rounded-2xl border p-6"
+              className="cp-landing-card rounded-2xl border"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -1115,7 +1086,7 @@ export function AuthPage({
               </div>
 
               <div className="mt-5">
-                <svg viewBox="0 0 490 130" className="w-full h-36 overflow-visible">
+                <svg viewBox="0 0 490 130" className="cp-landing-scenario-chart w-full" aria-hidden="true">
                   {[25, 55, 85, 115].map((y) => (
                     <line
                       key={y}
@@ -1184,6 +1155,7 @@ export function AuthPage({
           </div>
         </div>
       </section>
+      </main>
 
       {/* Password Recovery Modal */}
       {showRecovery &&

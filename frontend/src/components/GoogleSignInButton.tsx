@@ -32,24 +32,31 @@ declare global {
   }
 }
 
-let googleScriptPromise: Promise<void> | null = null
+export const GOOGLE_BUTTON_MAX_WIDTH = 400
 
-function loadGoogleIdentity(): Promise<void> {
-  if (window.google?.accounts.id) return Promise.resolve()
-  if (googleScriptPromise) return googleScriptPromise
+let googleScript: HTMLScriptElement | undefined
+let requestedLanguage: 'en' | 'bn' | undefined
+let googleScriptPromise = Promise.resolve()
 
-  googleScriptPromise = new Promise((resolve, reject) => {
+function loadGoogleIdentity(language: 'en' | 'bn'): Promise<void> {
+  if (requestedLanguage === language) return googleScriptPromise
+  requestedLanguage = language
+
+  // The SDK's visible fallback label uses the script language, even when the iframe has the new locale.
+  googleScriptPromise = googleScriptPromise.catch(() => {}).then(() => new Promise<void>((resolve, reject) => {
+    googleScript?.remove()
     const script = document.createElement('script')
-    script.src = 'https://accounts.google.com/gsi/client'
+    googleScript = script
+    script.src = `https://accounts.google.com/gsi/client?hl=${language}`
     script.async = true
     script.defer = true
     script.onload = () => resolve()
     script.onerror = () => {
-      googleScriptPromise = null
+      if (requestedLanguage === language) requestedLanguage = undefined
       reject(new Error('Google sign-in could not load. Check your connection and try again.'))
     }
     document.head.appendChild(script)
-  })
+  }))
 
   return googleScriptPromise
 }
@@ -79,9 +86,10 @@ export function GoogleSignInButton({
   useEffect(() => {
     if (!clientId) return
     let active = true
+    let resizeObserver: ResizeObserver | undefined
     const buttonElement = buttonRef.current
 
-    void loadGoogleIdentity()
+    void loadGoogleIdentity(language)
       .then(() => {
         if (!active || !buttonElement || !window.google) return
         window.google.accounts.id.initialize({
@@ -94,15 +102,25 @@ export function GoogleSignInButton({
             }
           },
         })
-        buttonElement.replaceChildren()
-        window.google.accounts.id.renderButton(buttonElement, {
-          theme: 'outline',
-          size: 'large',
-          text: mode === 'login' ? 'signin_with' : 'signup_with',
-          shape: 'rectangular',
-          width: String(Math.max(240, Math.floor(buttonElement.clientWidth))),
-          locale: language,
-        })
+        const identity = window.google.accounts.id
+        let renderedWidth = 0
+        const render = () => {
+          const width = Math.min(GOOGLE_BUTTON_MAX_WIDTH, Math.floor(buttonElement.clientWidth))
+          if (!width || width === renderedWidth) return
+          renderedWidth = width
+          buttonElement.replaceChildren()
+          identity.renderButton(buttonElement, {
+            theme: 'outline',
+            size: 'large',
+            text: mode === 'login' ? 'signin_with' : 'signup_with',
+            shape: 'rectangular',
+            width: String(width),
+            locale: language,
+          })
+        }
+        render()
+        resizeObserver = new ResizeObserver(render)
+        resizeObserver.observe(buttonElement)
       })
       .catch((error: unknown) => {
         if (active) {
@@ -114,6 +132,7 @@ export function GoogleSignInButton({
 
     return () => {
       active = false
+      resizeObserver?.disconnect()
       buttonElement?.replaceChildren()
     }
   }, [clientId, language, mode])
@@ -130,7 +149,7 @@ export function GoogleSignInButton({
     <div
       ref={buttonRef}
       aria-disabled={disabled}
-      className={disabled ? 'pointer-events-none opacity-50' : undefined}
+      className={`grid min-w-0 grid-cols-1 justify-items-center${disabled ? ' pointer-events-none opacity-50' : ''}`}
     />
   )
 }

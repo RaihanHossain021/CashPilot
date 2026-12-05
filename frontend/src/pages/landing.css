@@ -1,0 +1,164 @@
+.cp-landing {
+  --landing-gutter: clamp(1rem, 4vw, 3rem);
+  --landing-nav-height: 4rem;
+  --landing-card-padding: clamp(1rem, 2.4vw, 1.625rem);
+}
+
+.cp-landing-wrap {
+  width: min(72rem, calc(100% - 2 * var(--landing-gutter)));
+  margin-inline: auto;
+}
+
+.cp-landing-nav {
+  min-height: var(--landing-nav-height);
+  gap: 0.75rem;
+}
+
+.cp-landing-nav-actions {
+  gap: clamp(0.25rem, 1vw, 0.625rem);
+}
+
+.cp-landing-nav :is(a, button) {
+  min-height: 2.75rem;
+}
+
+.cp-landing :is(main, section[id], #sign-in) {
+  scroll-margin-top: calc(var(--landing-nav-height) + 1rem);
+}
+
+.cp-landing-skip {
+  position: fixed;
+  inset: 0.5rem auto auto var(--landing-gutter);
+  z-index: 40;
+  padding: 0.625rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--surface-secondary);
+  transform: translateY(-200%);
+}
+
+.cp-landing-skip:focus-visible {
+  transform: none;
+}
+
+.cp-landing :is(a, button):focus-visible,
+.cp-landing-form input:focus-visible,
+.cp-landing-password:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.cp-landing-password input:focus-visible {
+  outline: none;
+}
+
+.cp-landing-hero {
+  padding-block: clamp(1.625rem, 4.2vw, 3.5rem);
+}
+
+.cp-landing-hero-grid {
+  --landing-auth-card-width: calc(var(--landing-auth-content-width, 36rem) + 2 * var(--landing-card-padding) + 2px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'copy' 'access' 'preview';
+  align-items: start;
+  gap: clamp(1.375rem, 3vw, 2rem);
+}
+
+.cp-landing-intro { display: contents; }
+.cp-landing-copy { grid-area: copy; }
+.cp-landing-preview { grid-area: preview; }
+.cp-landing-access {
+  grid-area: access;
+  width: min(100%, var(--landing-auth-card-width));
+  min-width: 0;
+  justify-self: center;
+}
+
+.cp-landing-title {
+  margin-top: 0.75rem;
+  max-inline-size: 15ch;
+  font-size: clamp(2.125rem, 4.35vw, 3.5rem);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.cp-landing:lang(bn) .cp-landing-title {
+  max-inline-size: 18ch;
+  line-height: 1.2;
+}
+
+.cp-landing-lead {
+  margin-top: 0.875rem;
+  max-inline-size: 52ch;
+  font-size: clamp(1rem, 1.4vw, 1.125rem);
+  line-height: 1.6;
+}
+
+.cp-landing-card { padding: var(--landing-card-padding); }
+.cp-landing-chart { display: block; height: clamp(5rem, 10vw, 8rem); }
+.cp-landing-chart-key { gap: 0.5rem clamp(1rem, 3vw, 2rem); }
+.cp-landing-form input { min-height: 2.75rem; }
+.cp-landing-form button { min-height: 2.25rem; }
+.cp-landing-form :is(input, button) { overflow-wrap: anywhere; }
+
+.cp-landing-section {
+  border-top: 1px solid;
+  padding-block: clamp(2.5rem, 6vw, 5.5rem);
+}
+
+.cp-landing-section-grid { gap: clamp(1.25rem, 3.5vw, 2.75rem); }
+
+.cp-landing-heading {
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.cp-landing-step { padding-block: clamp(0.875rem, 2vw, 1.375rem); }
+
+.cp-landing-scenario-option {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  padding-inline: 0.625rem;
+}
+
+.cp-landing-scenario-option:hover {
+  box-shadow: inset 2px 0 currentColor;
+}
+
+.cp-landing-scenario-chart { display: block; height: clamp(6.5rem, 15vw, 10rem); }
+
+@media (min-width: 60rem) {
+  .cp-landing-hero {
+    min-height: calc(100svh - var(--landing-nav-height) - 1px);
+  }
+
+  .cp-landing-hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(46%, var(--landing-auth-card-width)));
+    grid-template-areas: 'intro access';
+    gap: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .cp-landing-intro {
+    display: grid;
+    grid-area: intro;
+    grid-template-areas: 'copy' 'preview';
+    gap: clamp(1.25rem, 2.5vw, 2rem);
+  }
+}
+
+@media (max-width: 38rem) {
+  .cp-landing-nav { gap: 0.375rem; }
+  .cp-landing-nav-actions > button { padding-inline: 0.625rem; }
+  .cp-landing-form button { min-height: 2.75rem; }
+  .cp-landing-form input { font-size: 1rem; }
+}
+
+@media (max-width: 22rem) {
+  .cp-landing-nav > a { gap: 0.375rem; }
+  .cp-landing-nav > a > span:first-child { width: 1.625rem; height: 1.625rem; }
+  .cp-landing-scenario-option { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+}
