@@ -29,3 +29,6 @@ Thumbs.db
 # Agent skills
 .agents/skills/design-taste-frontend/
 
+# Generated product guide
+/output/pdf/CashPilot-product-and-user-guide.pdf
+
