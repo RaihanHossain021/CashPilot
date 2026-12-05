@@ -440,7 +440,7 @@ export function AdvisorPage({ business, onOpenScenario }: AdvisorPageProps) {
         </header>
 
       {/* Conversation Thread */}
-      <div className="cp-advisor-thread min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+      <div className={`cp-advisor-thread min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 ${hasThread ? 'space-y-5' : ''}`}>
         {!hasThread && (
           <section className="cp-advisor-welcome" aria-label={bn(language, 'AI Advisor welcome')}>
             <svg className="cp-advisor-waves" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">

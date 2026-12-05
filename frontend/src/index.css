@@ -1499,10 +1499,9 @@ h1, h2, h3, h4, .cp-brand-mark, .cp-auth-hero h1 {
   }
 }
 
-/* Muted emerald surfaces for Ledger and Parties, scoped to their data panels. */
+/* Muted emerald surfaces for Ledger data panels. */
 :root.cp-light-theme .cp-app-shell .cp-ledger-entry-panel,
-:root.cp-light-theme .cp-app-shell .cp-ledger-history-panel,
-:root.cp-light-theme .cp-app-shell .cp-parties-form-panel {
+:root.cp-light-theme .cp-app-shell .cp-ledger-history-panel {
   background-color: #EDF7F2;
   background-image: none;
   border-color: #C6DFD2;
@@ -2512,9 +2511,9 @@ html[lang="bn"] textarea {
   white-space: nowrap;
 }
 .cp-parties-type-toggle > .cp-parties-type-toggle-active {
-  background: linear-gradient(135deg, #079966, #006b4b);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(0, 115, 78, 0.2);
+  background: var(--accent);
+  color: var(--bg-base);
+  box-shadow: none;
 }
 .cp-parties-page .cp-parties-add-form button {
   white-space: nowrap;
@@ -3237,6 +3236,179 @@ html[lang="bn"] textarea {
 :root.cp-light-theme .cp-business-profile .cp-profile-section h2 {
   color: #236B47;
 }
+
+/* Overview cards use the same surfaces as the surrounding workspace. */
+:is(.cp-dashboard, .cp-parties-page, .cp-ledger-page) {
+  --overview-surface: linear-gradient(145deg, var(--bg-surface-strong), var(--bg-surface) 76%);
+  --overview-border: var(--border-glass);
+}
+
+:root.cp-light-theme :is(.cp-dashboard, .cp-parties-page, .cp-ledger-page) {
+  --overview-surface: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--bg-surface-strong) 86%, var(--accent)),
+    color-mix(in srgb, var(--bg-surface) 91%, var(--accent))
+  );
+  --overview-border: color-mix(in srgb, var(--border-glass) 84%, var(--accent));
+}
+
+:root.cp-light-theme :is(.cp-command-banner, .cp-parties-type-card, .cp-ledger-entry-summary) {
+  --ink-muted: color-mix(in srgb, #526356 80%, var(--ink));
+}
+
+:root.cp-light-theme .cp-dashboard .cp-command-banner {
+  --overview-surface: linear-gradient(135deg, #103b2b, #19543d 66%, #206047);
+  --overview-border: #29694e;
+  --ink: #f0faf1;
+  --ink-muted: #c6e0ce;
+  --accent: #a5e4b8;
+  --border-glass: rgb(198 224 206 / 28%);
+}
+
+:root:is(.cp-light-theme, .cp-dark-theme) .cp-dashboard .cp-command-banner {
+  background: var(--overview-surface) !important;
+  border-color: var(--overview-border) !important;
+  color: var(--ink);
+  box-shadow: none !important;
+}
+
+.cp-dashboard .cp-command-banner::before,
+.cp-dashboard .cp-command-banner::after {
+  opacity: 0.18;
+}
+
+.cp-dashboard .cp-command-title {
+  color: var(--ink) !important;
+}
+
+.cp-dashboard .cp-command-description {
+  color: var(--ink-muted) !important;
+}
+
+.cp-dashboard .cp-command-amount {
+  color: var(--accent) !important;
+  text-shadow: none;
+}
+
+.cp-dashboard .cp-command-summary,
+.cp-dashboard .cp-command-summary > div + div {
+  border-color: var(--border-glass);
+}
+
+.cp-dashboard .cp-command-summary span {
+  color: var(--ink-muted);
+}
+
+.cp-dashboard .cp-command-summary strong {
+  color: var(--ink);
+}
+
+:is(.cp-parties-page, .cp-ledger-page) {
+  --record-hero-bg: var(--accent);
+  --record-hero-ink: #102315;
+  --record-hero-muted: #203d24;
+}
+
+:root.cp-light-theme :is(.cp-parties-page, .cp-ledger-page) {
+  --record-hero-ink: #f2faf0;
+  --record-hero-muted: #dfecdb;
+}
+
+.cp-parties-page .cp-parties-type-card {
+  --party-card-accent: var(--record-hero-muted);
+  --party-card-background: var(--record-hero-bg);
+  --party-card-text: var(--record-hero-ink);
+  --ink-muted: var(--record-hero-muted);
+  border-color: var(--record-hero-bg);
+  box-shadow: none;
+}
+
+:root.cp-light-theme .cp-parties-page .cp-parties-type-card {
+  --party-card-accent: #e1f6d8;
+  --party-card-text: #f2faf0;
+  --ink-muted: #dfecdb;
+}
+
+:root.cp-light-theme .cp-parties-page .cp-parties-form-panel {
+  background: var(--overview-surface);
+  border: 1px solid var(--overview-border);
+}
+
+.cp-parties-type-card::after {
+  opacity: 0.45;
+}
+
+.cp-parties-type-card-heading,
+.cp-parties-type-card-count,
+.cp-parties-type-card-balance {
+  color: var(--ink-muted);
+}
+
+.cp-ledger-page .cp-ledger-entry-summary {
+  position: relative;
+  --ink: var(--record-hero-ink);
+  --ink-muted: var(--record-hero-muted);
+  --entry-summary-bg: var(--record-hero-bg);
+  --entry-summary-accent: var(--record-hero-muted);
+  --entry-summary-text: var(--record-hero-ink);
+  --entry-summary-muted: var(--record-hero-muted);
+  --entry-summary-border: var(--record-hero-bg);
+  --entry-summary-core: color-mix(in srgb, var(--record-hero-bg) 85%, var(--record-hero-ink));
+  box-shadow: none;
+}
+
+.cp-ledger-entry-summary .cp-ledger-entry-summary-top {
+  flex: 0 0 auto;
+  line-height: 1.5;
+}
+
+.cp-ledger-entry-live-dot {
+  flex: 0 0 auto;
+}
+
+@media (min-width: 761px) {
+  .cp-ledger-entry-summary .cp-ledger-entry-summary-top {
+    position: absolute;
+    top: 1.5rem;
+    left: 1.5rem;
+    width: calc(100% - 3rem);
+    overflow-wrap: anywhere;
+  }
+
+  .cp-ledger-page .cp-ledger-entry-summary {
+    padding-top: 4rem;
+  }
+}
+
+.cp-ledger-page .cp-ledger-entry-summary::before,
+.cp-ledger-page .cp-ledger-entry-summary::after {
+  opacity: 0.16;
+}
+
+.cp-ledger-entry-summary .cp-ledger-entry-orbit-ring,
+.cp-ledger-entry-summary .cp-ledger-entry-orbit::before {
+  border-color: color-mix(in srgb, var(--entry-summary-accent) 36%, transparent);
+  box-shadow: none;
+}
+
+.cp-ledger-entry-summary :is(.cp-ledger-entry-live-dot, .cp-ledger-entry-orbit-dot) {
+  background: var(--entry-summary-accent);
+  box-shadow: none;
+}
+
+.cp-ledger-entry-summary .cp-ledger-entry-summary-kicker {
+  color: var(--entry-summary-accent);
+  text-shadow: none;
+}
+
+:root.cp-light-theme .cp-ledger-entry-summary .cp-ledger-entry-summary-kicker {
+  color: var(--entry-summary-accent);
+}
+
+.cp-ledger-entry-summary .cp-ledger-entry-summary-copy h2 {
+  text-shadow: none;
+}
+
 @media (max-width: 760px) {
   .cp-ledger-entry-orbit-dot {
     top: calc(-0.15rem + 0.5px);

@@ -133,9 +133,7 @@
   overflow: hidden;
   border: 1px solid var(--border-glass);
   border-radius: 1.55rem;
-  background:
-    radial-gradient(ellipse at 68% 0%, rgba(166, 235, 187, 0.3), transparent 34%),
-    linear-gradient(145deg, var(--bg-surface), var(--surface-secondary));
+  background: var(--bg-surface);
   box-shadow: 0 14px 36px rgba(27, 87, 53, 0.075);
 }
 
@@ -176,7 +174,7 @@
   box-shadow: 0 4px 14px rgba(42, 105, 65, 0.05);
 }
 
-.cp-advisor-chat-header > div:first-child > span:not(:first-child) {
+.cp-advisor-chat-header > div:first-child > span {
   width: 2.15rem;
   height: 2.15rem;
   border-radius: 999px;
@@ -198,6 +196,10 @@
 
 .cp-advisor-thread {
   padding: 1rem 1.35rem 0.75rem;
+}
+
+.cp-advisor-thread:has(> .cp-advisor-welcome) {
+  container-type: size;
 }
 
 .cp-advisor-welcome {
@@ -229,29 +231,28 @@
 
 .cp-advisor-welcome-copy {
   max-width: 36rem;
-  padding-bottom: 2rem;
 }
 
 .cp-advisor-welcome-copy h2 {
   display: flex;
   flex-direction: column;
-  color: #183b35;
-  font-size: clamp(2.4rem, 4vw, 3.55rem);
+  color: var(--ink);
+  font-size: clamp(1.85rem, min(4vw, 11cqh), 3.25rem);
   font-weight: 750;
   letter-spacing: -0.055em;
   line-height: 1.05;
 }
 
 .cp-advisor-welcome-copy h2 strong {
-  color: #078b4d;
+  color: #e5ffb8;
   font-size: 1.18em;
   font-weight: 800;
 }
 
 .cp-advisor-welcome-copy > p {
   max-width: 25rem;
-  margin-top: 1rem;
-  color: #344f53;
+  margin-top: clamp(0.45rem, 3cqh, 1rem);
+  color: var(--ink-muted);
   font-size: clamp(1.05rem, 1.7vw, 1.35rem);
   font-weight: 500;
   line-height: 1.45;
@@ -261,7 +262,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  margin-top: 2rem;
+  margin-top: clamp(0.65rem, 4cqh, 1.4rem);
 }
 
 .cp-advisor-benefits > span {
@@ -299,14 +300,12 @@
   min-width: 0;
   align-items: center;
   justify-content: center;
-  padding: 0 0 1.5rem;
 }
 
 .cp-advisor-welcome-art svg {
   display: block;
-  width: min(100%, 34rem);
-  max-height: 26rem;
-  overflow: visible;
+  width: min(100%, 22rem, 94cqh);
+  height: auto;
 }
 
 .cp-advisor-composer-dock {
@@ -320,7 +319,6 @@
 .cp-advisor-composer {
   min-height: 4.1rem;
   align-items: center;
-  border-color: rgba(207, 228, 213, 0.88) !important;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.94) !important;
   padding: 0.45rem 0.55rem 0.45rem 1.25rem;
@@ -372,9 +370,22 @@
 
 :root.cp-light-theme .cp-advisor-chat-main {
   border-color: #dcece1;
-  background:
-    radial-gradient(ellipse at 68% 0%, rgba(166, 235, 187, 0.3), transparent 34%),
-    linear-gradient(145deg, #fbfefb, #f1faf3);
+  background: var(--bg-surface);
+}
+
+.cp-advisor-chat-main:has(.cp-advisor-welcome) {
+  --ink: #f1faf4;
+  --ink-muted: #d2eadb;
+  background: linear-gradient(110deg, #07864d, #25a667);
+}
+
+:root.cp-light-theme .cp-advisor-composer {
+  --ink: #162319;
+  --ink-muted: #526356;
+}
+
+.cp-advisor-composer-dock > p {
+  color: var(--ink-muted);
 }
 
 :root.cp-light-theme .cp-advisor-thread {
@@ -400,6 +411,40 @@
   border-color: var(--border-glass);
   background: var(--glass-surface);
   color: var(--ink);
+}
+
+:root.cp-dark-theme .cp-advisor-chat-header h1 {
+  color: var(--ink);
+}
+
+:root.cp-dark-theme .cp-advisor-chat-header > div:first-child > span,
+:root.cp-dark-theme .cp-advisor-readonly {
+  border-color: var(--border-glass);
+  background: var(--bg-surface-strong);
+  color: var(--accent);
+}
+
+:root.cp-dark-theme .cp-advisor-composer {
+  background: var(--surface-secondary) !important;
+  box-shadow: none;
+}
+
+:root.cp-dark-theme .cp-advisor-microphone {
+  border-color: var(--border-glass) !important;
+  background: var(--bg-surface-strong) !important;
+  color: var(--accent) !important;
+}
+
+:root.cp-dark-theme .cp-advisor-send {
+  background: var(--accent) !important;
+  color: var(--surface-secondary) !important;
+  box-shadow: none;
+}
+
+:root.cp-dark-theme .cp-advisor-send:disabled {
+  background: var(--bg-surface-strong) !important;
+  color: var(--ink-muted) !important;
+  opacity: 1;
 }
 
 :root.cp-dark-theme .cp-advisor-waves {
@@ -482,7 +527,7 @@
   }
 
   .cp-advisor-welcome-copy h2 {
-    font-size: clamp(2rem, 9vw, 3rem);
+    font-size: clamp(1.55rem, min(8vw, 8cqh), 2.6rem);
   }
 
   .cp-advisor-welcome-copy > p {
@@ -512,8 +557,7 @@
   }
 
   .cp-advisor-welcome-art svg {
-    width: min(65vw, 16rem);
-    max-height: 11rem;
+    width: min(52vw, 12rem, 35cqh);
   }
 
   .cp-advisor-composer-dock {
