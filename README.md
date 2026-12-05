@@ -457,6 +457,12 @@ Tables are created automatically on startup. There are no migrations in this ver
 
 ## 15. Limitations and future work
 
+### Business alert emails
+
+The Dashboard evaluates the next 30 days and reports Critical, Watch, Healthy, or Insufficient data. Changing the displayed forecast period does not change the alert thresholds. To receive Critical alerts, the owner can enable email alerts in Business Profile. Messages go to the email address on the owner's account.
+
+For a deployment, set `ALERT_DASHBOARD_URL` to the signed-in dashboard URL, and configure the existing Gmail SMTP settings with deployment secrets. Start the API once to create the alert subscription table. From the `backend` directory, schedule `python -m app.alert_worker` through your host's job scheduler (for example, every hour). Use the same environment and database as the API. The job sends one message per observed Critical episode, retries failed deliveries on a later run, and re-arms after it observes Watch or Healthy. The sample grocery account is excluded. Run the scheduler even when no users are signed in.
+
 **Current limitations**
 - One currency per business. No multi-currency or exchange rates.
 - Operational ledger for decision support, not double-entry accounting.
@@ -467,7 +473,7 @@ Tables are created automatically on startup. There are no migrations in this ver
 
 **Future work**
 - Multi-agent orchestration on top of the existing tool registry
-- Background jobs and scheduled alerts, with streaming task updates
+- Alert delivery history and reminders for unresolved warnings
 - Batch, expiry, and serial tracking and more merchant profiles
 - CSV import, receipt scanning, bank and POS integrations
 - Formal double-entry accounting and migrations

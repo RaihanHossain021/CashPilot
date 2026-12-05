@@ -102,6 +102,16 @@ class Business(Base):
     owner: Mapped[User] = relationship(back_populates="business")
 
 
+class AlertEmailSubscription(Base):
+    __tablename__ = "alert_email_subscriptions"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Customer(Base):
     __tablename__ = "customers"
 

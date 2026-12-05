@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Area,
   CartesianGrid,
-  Legend,
   Line,
   LineChart,
   ReferenceLine,
@@ -305,7 +304,7 @@ export function ScenarioLabPage({
       values.push(baseVal, simVal)
 
       const row: Record<string, string | number> = {
-        date: bDay.date.slice(5),
+        date: bDay.date,
         baseline: baseVal,
         simulated: simVal,
       }
@@ -643,7 +642,7 @@ export function ScenarioLabPage({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">
-                  {bn(language, 'Baseline vs. Simulated Closing Cash')} ({formatNumber(horizonDays, language)} {bn(language, 'days')})
+                  {bn(language, 'Baseline vs. Simulated Closing Cash')} ({formatNumber(horizonDays, language)} {bn(language, 'days')}, {lastResult.currency})
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">{lastResult.impact.assumption_note}</p>
                 {lastResult.impact.affordability_note && (
@@ -679,7 +678,7 @@ export function ScenarioLabPage({
 
             <div className="mt-3 h-[22rem] w-full sm:h-[25rem]">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
+                <LineChart data={chartData} margin={{ top: 16, right: 8, left: 0, bottom: 4 }}>
                   <defs>
                     <linearGradient id="scenarioBaselineFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#38C9D9" stopOpacity={0.22} />
@@ -700,10 +699,33 @@ export function ScenarioLabPage({
                     </filter>
                   </defs>
                   <CartesianGrid strokeDasharray="3 4" stroke="var(--border-glass)" vertical={false} />
-                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} tickFormatter={(value: string) => formatDate(value, language, { day: 'numeric', month: 'short' })} />
-                  <YAxis domain={yDomain} axisLine={false} tickLine={false} width={92} tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} tickFormatter={(value: number) => formatMoney(value, lastResult.currency, language)} />
+                  <XAxis
+                    dataKey="date"
+                    axisLine={false}
+                    tickLine={false}
+                    height={34}
+                    tickMargin={12}
+                    minTickGap={18}
+                    interval="preserveStartEnd"
+                    padding={{ left: 16, right: 16 }}
+                    tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                    tickFormatter={(value: string) => formatDate(value, language, { day: 'numeric', month: 'short' })}
+                  />
+                  <YAxis
+                    domain={yDomain}
+                    axisLine={false}
+                    tickLine={false}
+                    width={72}
+                    tickMargin={8}
+                    tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                    tickFormatter={(value: number) => formatNumber(value, language, {
+                      notation: 'compact', maximumFractionDigits: 2,
+                    })}
+                  />
                   <Tooltip
                     cursor={{ stroke: 'rgba(56, 201, 217, 0.38)', strokeWidth: 1 }}
+                    labelFormatter={(value) => formatDate(String(value), language, { day: 'numeric', month: 'short' })}
+                    itemStyle={{ color: 'var(--ink)' }}
                     labelStyle={{ color: 'var(--ink)', fontWeight: 600, paddingBottom: 4 }}
                     contentStyle={{
                       backgroundColor: 'var(--bg-surface-strong)',
@@ -723,7 +745,6 @@ export function ScenarioLabPage({
                     y={Number(lastResult.baseline.min_cash_reserve)}
                     stroke="#FB7185"
                     strokeDasharray="5 5"
-                    label={{ value: bn(language, 'Min Reserve'), fill: '#FDA4AF', fontSize: 11 }}
                   />
                   <ReferenceLine y={0} stroke="rgba(154, 184, 172, 0.35)" />
                   <Area
@@ -731,6 +752,7 @@ export function ScenarioLabPage({
                     dataKey="baseline"
                     name={bn(language, 'Baseline')}
                     legendType="none"
+                    tooltipType="none"
                     stroke="none"
                     fill="url(#scenarioBaselineFill)"
                     isAnimationActive
@@ -742,6 +764,7 @@ export function ScenarioLabPage({
                     dataKey="simulated"
                     name={bn(language, 'Simulated (Active)')}
                     legendType="none"
+                    tooltipType="none"
                     stroke="none"
                     fill="url(#scenarioSimulatedFill)"
                     isAnimationActive
@@ -789,16 +812,22 @@ export function ScenarioLabPage({
                       animationEasing="ease-out"
                     />
                   ))}
-                  <Legend
-                    verticalAlign="bottom"
-                    align="right"
-                    height={34}
-                    iconSize={8}
-                    wrapperStyle={{ fontSize: 11, paddingTop: 8 }}
-                  />
                 </LineChart>
               </ResponsiveContainer>
             </div>
+            <ul className="mt-2 flex flex-wrap justify-start gap-x-5 gap-y-2 text-xs text-slate-600 sm:justify-end">
+              {[
+                { key: 'baseline', label: bn(language, 'Baseline'), color: '#38C9D9', dashed: true },
+                { key: 'active', label: bn(language, 'Simulated (Active)'), color: '#00D69A', dashed: false },
+                { key: 'reserve', label: bn(language, 'Min Reserve'), color: '#FB7185', dashed: true },
+                ...activePinned.map((pin) => ({ key: pin.key, label: `${bn(language, 'Simulated')}: ${bn(language, pin.label)}`, color: pin.color, dashed: false })),
+              ].map(({ key, label, color, dashed }) => (
+                <li key={key} className="flex min-w-0 items-center gap-2">
+                  <span aria-hidden="true" className={`w-4 shrink-0 border-t-2 ${dashed ? 'border-dashed' : ''}`} style={{ borderColor: color }} />
+                  <span className="break-words">{label}</span>
+                </li>
+              ))}
+            </ul>
           </section>
 
           {/* Side-by-side Pinned Comparison Table */}
