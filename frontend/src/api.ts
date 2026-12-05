@@ -30,6 +30,9 @@ import type {
   VoiceCommandDraft,
   VoiceCommandParseResponse,
 } from './types'
+import { localizeDigits, type AppLanguage } from './components/LanguageContext'
+
+export { localizeDigits } from './components/LanguageContext'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const TOKEN_STORAGE_KEY = 'cashpilot_access_token'
@@ -76,17 +79,42 @@ export function setStoredOwner(owner: StoredOwnerProfile | null): void {
   else localStorage.removeItem(OWNER_STORAGE_KEY)
 }
 
-export function formatMoney(decimalStr: string | number | null | undefined, currency: string): string {
-  if (decimalStr === null || decimalStr === undefined) return `0.00 ${currency}`
-  const num = typeof decimalStr === 'number' ? decimalStr : Number(decimalStr)
-  if (!Number.isFinite(num)) return `${decimalStr} ${currency}`
-  return `${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+export function formatNumber(
+  value: string | number,
+  language: AppLanguage = 'en',
+  options: Intl.NumberFormatOptions = {},
+): string {
+  const num = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(num)) return localizeDigits(value, language)
+  return num.toLocaleString(language === 'bn' ? 'bn-BD' : 'en-US', options)
 }
 
-export function formatQty(decimalStr: string): string {
+export function formatMoney(
+  decimalStr: string | number | null | undefined,
+  currency: string,
+  language: AppLanguage = 'en',
+): string {
+  if (decimalStr === null || decimalStr === undefined) return `${formatNumber(0, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+  const num = typeof decimalStr === 'number' ? decimalStr : Number(decimalStr)
+  if (!Number.isFinite(num)) return `${localizeDigits(decimalStr, language)} ${currency}`
+  return `${formatNumber(num, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+}
+
+export function formatQty(decimalStr: string, language: AppLanguage = 'en'): string {
   const num = Number(decimalStr)
-  if (!Number.isFinite(num)) return decimalStr
-  return num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+  if (!Number.isFinite(num)) return localizeDigits(decimalStr, language)
+  return formatNumber(num, language, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+}
+
+export function formatDate(
+  value: string,
+  language: AppLanguage = 'en',
+  options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' },
+): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return localizeDigits(value, language)
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  return new Intl.DateTimeFormat(language === 'bn' ? 'bn-BD' : 'en-GB', options).format(date)
 }
 
 export function newIdempotencyKey(prefix: string): string {

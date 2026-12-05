@@ -4,7 +4,8 @@ import { api } from '../api'
 import type { StoredOwnerProfile } from '../api'
 import type { BusinessOut } from '../types'
 import { normalizeText, REQUIRED_TEXT_PATTERN, REQUIRED_TEXT_TITLE } from '../validation'
-import { bn, useAppLanguage } from '../components/LanguageContext'
+import { bn, localizeDigits, useAppLanguage } from '../components/LanguageContext'
+import { LocalizedNumberInput } from '../components/LocalizedNumberInput'
 
 interface BusinessProfilePageProps {
   business: BusinessOut
@@ -69,10 +70,10 @@ export function BusinessProfilePage({ business, owner, onSignOut, onUpdated }: B
             <p className="mt-1 text-sm text-slate-500">{bn(language, 'Set the thresholds used in stock insights and cash planning.')}</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm"><span className="font-medium text-slate-700">{bn(language, 'Slow-stock threshold (days)')}</span><input type="number" required min={1} max={365} step={1} value={slowDays} onChange={(event) => setSlowDays(event.target.value)} className={`${fieldClass} tabular-nums`} /><span className="mt-1.5 block text-xs leading-relaxed text-slate-500">{bn(language, 'Determines when products are considered slow-moving.')}</span></label>
-            <label className="block text-sm"><span className="font-medium text-slate-700">{bn(language, 'Minimum cash reserve')}</span><input type="number" required min={0} step="0.01" value={reserve} onChange={(event) => setReserve(event.target.value)} className={`${fieldClass} tabular-nums`} /><span className="mt-1.5 block text-xs leading-relaxed text-slate-500">{bn(language, 'The minimum cash amount your business aims to maintain.')}</span></label>
+            <label className="block text-sm"><span className="font-medium text-slate-700">{bn(language, 'Slow-stock threshold (days)')}</span><LocalizedNumberInput required min={1} max={365} step={1} value={slowDays} onValueChange={setSlowDays} className={`${fieldClass} tabular-nums`} /><span className="mt-1.5 block text-xs leading-relaxed text-slate-500">{bn(language, 'Determines when products are considered slow-moving.')}</span></label>
+            <label className="block text-sm"><span className="font-medium text-slate-700">{bn(language, 'Minimum cash reserve')}</span><LocalizedNumberInput required min={0} step="0.01" value={reserve} onValueChange={setReserve} className={`${fieldClass} tabular-nums`} /><span className="mt-1.5 block text-xs leading-relaxed text-slate-500">{bn(language, 'The minimum cash amount your business aims to maintain.')}</span></label>
           </div>
-          {mutation.isError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{mutation.error.message}</p>}
+          {mutation.isError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{bn(language, mutation.error.message)}</p>}
           {saved && <p role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{bn(language, 'Business profile saved.')}</p>}
           <div className="mt-5 flex justify-end">
             <button type="submit" disabled={mutation.isPending} className="cp-btn min-h-[42px] rounded-xl bg-[#0d7480] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0a5c66] disabled:opacity-60">{mutation.isPending ? bn(language, 'Saving...') : bn(language, 'Save changes')}</button>
@@ -89,7 +90,7 @@ export function BusinessProfilePage({ business, owner, onSignOut, onUpdated }: B
           <h3 className="text-sm font-semibold text-slate-800">{bn(language, 'Business Owner')}</h3>
           {owner ? (
             <dl className="mt-3 grid gap-4 sm:grid-cols-2">
-              <div><dt className="text-xs font-medium text-slate-500">{bn(language, 'Full name')}</dt><dd className="mt-1 break-words text-sm font-medium text-slate-800">{owner.name}</dd></div>
+              <div><dt className="text-xs font-medium text-slate-500">{bn(language, 'Full name')}</dt><dd className="mt-1 break-words text-sm font-medium text-slate-800">{localizeDigits(owner.name, language)}</dd></div>
               <div><dt className="text-xs font-medium text-slate-500">{bn(language, 'Email address')}</dt><dd className="mt-1 break-words text-sm font-medium text-slate-800">{owner.email}</dd></div>
             </dl>
           ) : (

@@ -5,7 +5,8 @@ import { ApiError, api, setStoredToken } from '../api'
 import { CursorSpotlight } from '../components/CursorSpotlight'
 import { GoogleSignInButton } from '../components/GoogleSignInButton'
 import { RevealOnScroll } from '../components/RevealOnScroll'
-import { bn, useAppLanguage } from '../components/LanguageContext'
+import { bn, localizeDigits, normalizeDigits, useAppLanguage } from '../components/LanguageContext'
+import { LocalizedNumberInput } from '../components/LocalizedNumberInput'
 import type { BusinessOut, TokenResponse, UserOut } from '../types'
 import {
   normalizeEmail,
@@ -202,7 +203,7 @@ export function AuthPage({
   const authErrorMessage =
     authMutation.error instanceof ApiError && authMutation.error.status === 401 && mode === 'login'
       ? bn(language, 'Invalid credentials.')
-      : authMutation.error?.message
+      : authMutation.error?.message ? bn(language, authMutation.error.message) : undefined
 
   if (needsBusinessSetup) {
     return (
@@ -285,13 +286,12 @@ export function AuthPage({
 
                 <label className="block text-sm">
                   <span className="font-medium text-slate-700">{bn(language, 'Min cash reserve')}</span>
-                  <input
-                    type="number"
+                  <LocalizedNumberInput
                     required
                     min={0}
                     step="0.01"
                     value={reserve}
-                    onChange={(e) => setReserve(e.target.value)}
+                    onValueChange={setReserve}
                     className="cp-input mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                   />
                 </label>
@@ -299,7 +299,7 @@ export function AuthPage({
 
               {businessMutation.isError && (
                 <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
-                  {businessMutation.error.message}
+                  {bn(language, businessMutation.error.message)}
                 </p>
               )}
 
@@ -715,10 +715,10 @@ export function AuthPage({
                         required
                         inputMode="numeric"
                         autoComplete="one-time-code"
-                        pattern="[0-9]{6}"
+                        pattern="[0-9০-৯]{6}"
                         maxLength={6}
-                        value={verificationCode}
-                        onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
+                        value={localizeDigits(verificationCode, language)}
+                        onChange={(e) => setVerificationCode(normalizeDigits(e.target.value).replace(/\D/g, ''))}
                         style={{
                           backgroundColor: t.inputBg,
                           borderColor: t.border,
@@ -892,7 +892,7 @@ export function AuthPage({
                     : bn(language, 'Load FreshBasket Mart Demo')}
                 </button>
                 {demoMutation.isError && (
-                  <p className="mt-2 text-xs text-red-500">{demoMutation.error.message}</p>
+                  <p className="mt-2 text-xs text-red-500">{bn(language, demoMutation.error.message)}</p>
                 )}
               </div>
             </div>
@@ -1256,10 +1256,10 @@ export function AuthPage({
                         required
                         inputMode="numeric"
                         autoComplete="one-time-code"
-                        pattern="[0-9]{6}"
+                        pattern="[0-9০-৯]{6}"
                         maxLength={6}
-                        value={recoveryCode}
-                        onChange={(event) => setRecoveryCode(event.target.value.replace(/\D/g, ''))}
+                        value={localizeDigits(recoveryCode, language)}
+                        onChange={(event) => setRecoveryCode(normalizeDigits(event.target.value).replace(/\D/g, ''))}
                         className="cp-input mt-1.5 w-full rounded-xl px-3.5 py-3 text-sm tracking-[0.3em]"
                       />
                     </label>

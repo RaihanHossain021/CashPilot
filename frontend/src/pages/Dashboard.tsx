@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useAppLanguage, bn, type AppLanguage } from '../components/LanguageContext'
+import { useAppLanguage, bn, localizeUnitText, type AppLanguage } from '../components/LanguageContext'
 import {
   CartesianGrid,
   Line,
@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { api, formatMoney } from '../api'
+import { api, formatMoney, formatNumber, localizeDigits } from '../api'
 import type { ForecastResponse, ScenarioRequestPayload } from '../types'
 
 interface DashboardPageProps {
@@ -72,10 +72,10 @@ const EVIDENCE_META: Record<string, { label: string }> = {
   },
 }
 
-function formatDisplayMoney(value: string | number, currency: string): string {
+function formatDisplayMoney(value: string | number, currency: string, language: AppLanguage = 'en'): string {
   const amount = typeof value === 'number' ? value : Number(value)
-  if (!Number.isFinite(amount)) return `${value} ${currency}`
-  const formatted = Math.abs(amount).toLocaleString('en-US', {
+  if (!Number.isFinite(amount)) return `${localizeDigits(value, language)} ${currency}`
+  const formatted = formatNumber(Math.abs(amount), language, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })
@@ -83,10 +83,10 @@ function formatDisplayMoney(value: string | number, currency: string): string {
   return currency.toUpperCase() === 'BDT' ? `৳${signed}` : `${signed} ${currency}`
 }
 
-function formatDashboardMoney(value: string | number, currency: string): string {
+function formatDashboardMoney(value: string | number, currency: string, language: AppLanguage = 'en'): string {
   const amount = typeof value === 'number' ? value : Number(value)
-  if (!Number.isFinite(amount)) return `${value} ${currency}`
-  const formatted = Math.abs(amount).toLocaleString('en-US', {
+  if (!Number.isFinite(amount)) return `${localizeDigits(value, language)} ${currency}`
+  const formatted = formatNumber(Math.abs(amount), language, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })
@@ -94,9 +94,11 @@ function formatDashboardMoney(value: string | number, currency: string): string 
   return currency.toUpperCase() === 'BDT' ? `৳${signed}` : `${signed} ${currency}`
 }
 
-function formatForecastAxisMoney(value: number, currency: string): string {
+function formatForecastAxisMoney(value: number, currency: string, language: AppLanguage = 'en'): string {
   const absAmount = Math.abs(value)
-  const compact = absAmount >= 1_000_000
+  const compact = language === 'bn'
+    ? formatNumber(absAmount, language, { notation: 'compact', maximumFractionDigits: 1 })
+    : absAmount >= 1_000_000
     ? `${(absAmount / 1_000_000).toLocaleString('en-US', { maximumFractionDigits: 1 })}m`
     : absAmount >= 1_000
       ? `${(absAmount / 1_000).toLocaleString('en-US', { maximumFractionDigits: 0 })}k`
@@ -107,7 +109,7 @@ function formatForecastAxisMoney(value: number, currency: string): string {
 
 function formatReadableDate(value: string, language: AppLanguage = 'en'): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return value
+  if (!match) return localizeDigits(value, language)
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
   return new Intl.DateTimeFormat(language === 'bn' ? 'bn-BD' : 'en-GB', {
     day: 'numeric',
@@ -118,7 +120,7 @@ function formatReadableDate(value: string, language: AppLanguage = 'en'): string
 
 function formatPaymentDate(value: string, language: AppLanguage): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return value
+  if (!match) return localizeDigits(value, language)
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
   return new Intl.DateTimeFormat(language === 'bn' ? 'bn-BD' : 'en-GB', {
     day: 'numeric',
@@ -128,7 +130,7 @@ function formatPaymentDate(value: string, language: AppLanguage): string {
 
 function formatChartDate(value: string, includeYear = false, language: AppLanguage = 'en'): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return value
+  if (!match) return localizeDigits(value, language)
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
   return new Intl.DateTimeFormat(language === 'bn' ? 'bn-BD' : 'en-GB', {
     day: 'numeric',
@@ -137,14 +139,14 @@ function formatChartDate(value: string, includeYear = false, language: AppLangua
   }).format(date)
 }
 
-function formatFinancialCopy(value: string, fallbackCurrency: string): string {
+function formatFinancialCopy(value: string, fallbackCurrency: string, language: AppLanguage = 'en'): string {
   return value
     .replace(/([+-]?)((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s+([A-Z]{3})\b/g, (_match, sign: string, amountText: string, currency: string) => {
       const amount = Number(amountText.replaceAll(',', '')) * (sign === '-' ? -1 : 1)
-      const formatted = formatDisplayMoney(amount, currency || fallbackCurrency)
+      const formatted = formatDisplayMoney(amount, currency || fallbackCurrency, language)
       return sign === '+' && amount >= 0 ? `+${formatted}` : formatted
     })
-    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, formatReadableDate)
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, (date) => formatReadableDate(date, language))
     .replace(/lowest projected cash/gi, 'lowest forecast cash balance')
     .replace(/projected cash/gi, 'forecast cash')
     .replace(/reserve gap/gi, 'shortfall below your reserve')
@@ -169,28 +171,28 @@ function formatEvidenceValue(key: string, value: string, currency: string, langu
   if (key === 'opening_cash_set') return bn(language, value === 'true' ? 'Recorded' : 'Not recorded')
   if (key === 'lowest_cash_date') return formatReadableDate(value, language)
   if (['cash_on_hand', 'min_cash_reserve', 'lowest_cash_amount', 'estimated_cash_gap_vs_reserve', 'estimated_cash_gap_vs_zero', 'slow_stock_value_flagged', 'overdue_receivables'].includes(key)) {
-    return formatDisplayMoney(value, currency)
+    return formatDisplayMoney(value, currency, language)
   }
   if (key.endsWith('_pct')) {
     const amount = Number(value)
     return Number.isFinite(amount)
-      ? `${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
+      ? `${formatNumber(amount, language, { maximumFractionDigits: 2 })}%`
       : value
   }
   if (key === 'reserve_coverage_ratio') {
     const ratio = /^(-?\d+(?:\.\d+)?)x$/.exec(value)
     return ratio
-      ? `${Number(ratio[1]).toLocaleString('en-US', { maximumFractionDigits: 2 })}x`
+      ? `${formatNumber(Number(ratio[1]), language, { maximumFractionDigits: 2 })}x`
       : value
   }
   if (key === 'history_days' || key === 'horizon_days') {
-    return `${value} ${bn(language, value === '1' ? 'day' : 'days')}`
+    return `${formatNumber(value, language)} ${bn(language, value === '1' ? 'day' : 'days')}`
   }
   if (key === 'tx_missing_due_date') {
     const count = Number(value)
-    return `${value} ${bn(language, count === 1 ? 'entry' : 'entries')}`
+    return `${formatNumber(value, language)} ${bn(language, count === 1 ? 'entry' : 'entries')}`
   }
-  return formatFinancialCopy(value, currency)
+  return formatFinancialCopy(value, currency, language)
 }
 
 function getDimensionSummary(
@@ -204,7 +206,7 @@ function getDimensionSummary(
     const days = formatEvidenceValue('history_days', evidence.history_days ?? '0', currency, language)
     const missing = Number(evidence.tx_missing_due_date ?? 0)
     if (language === 'bn') {
-      return `আপনার কাছে ${days} দিনের আর্থিক হিসাব আছে। প্রারম্ভিক নগদ ${cashRecorded ? 'নথিভুক্ত হয়েছে' : 'এখনো নথিভুক্ত হয়নি'}${missing > 0 ? `, এবং ${missing}টি বাকির লেনদেনে পরিশোধের তারিখ দেওয়া নেই` : '।'}`
+      return `আপনার কাছে ${days} দিনের আর্থিক হিসাব আছে। প্রারম্ভিক নগদ ${cashRecorded ? 'নথিভুক্ত হয়েছে' : 'এখনো নথিভুক্ত হয়নি'}${missing > 0 ? `, এবং ${formatNumber(missing, language)}টি বাকির লেনদেনে পরিশোধের তারিখ দেওয়া নেই` : '।'}`
     }
     return `You have ${days} of financial records. Starting cash is ${cashRecorded ? 'recorded' : 'not recorded'}${missing > 0 ? `, and ${missing} credit ${missing === 1 ? 'entry is' : 'entries are'} missing a payment date` : ''}.`
   }
@@ -385,22 +387,22 @@ export function DashboardPage(_props: DashboardPageProps) {
       : 'Record your opening cash to get a more reliable forecast.'
     : hasGap
       ? language === 'bn'
-        ? <>জরুরি সঞ্চয়ের লক্ষ্যের নিচে <span className="cp-command-amount">{formatMoney(d.estimated_cash_gap_vs_reserve, d.currency)}</span> নগদ ঘাটতি হতে পারে{d.gap_date ? ` — ${formatReadableDate(d.gap_date, language)}` : ''}।</>
-        : <>A cash gap of <span className="cp-command-amount">{formatMoney(d.estimated_cash_gap_vs_reserve, d.currency)}</span> below reserve is expected{d.gap_date ? ` around ${formatReadableDate(d.gap_date)}` : ''}.</>
+        ? <>জরুরি সঞ্চয়ের লক্ষ্যের নিচে <span className="cp-command-amount">{formatMoney(d.estimated_cash_gap_vs_reserve, d.currency, language)}</span> নগদ ঘাটতি হতে পারে{d.gap_date ? ` — ${formatReadableDate(d.gap_date, language)}` : ''}।</>
+        : <>A cash gap of <span className="cp-command-amount">{formatMoney(d.estimated_cash_gap_vs_reserve, d.currency, language)}</span> below reserve is expected{d.gap_date ? ` around ${formatReadableDate(d.gap_date, language)}` : ''}.</>
       : language === 'bn'
-        ? <>আগামী {d.period_days} দিন নগদ জরুরি সঞ্চয়ের লক্ষ্য <span className="cp-command-amount">{formatMoney(d.min_cash_reserve, d.currency)}</span>-এর ওপরে থাকার সম্ভাবনা রয়েছে।</>
-        : <>For the next {d.period_days} days, cash is expected to stay above the reserve of <span className="cp-command-amount">{formatMoney(d.min_cash_reserve, d.currency)}</span>.</>
+        ? <>আগামী {formatNumber(d.period_days, language)} দিন নগদ জরুরি সঞ্চয়ের লক্ষ্য <span className="cp-command-amount">{formatMoney(d.min_cash_reserve, d.currency, language)}</span>-এর ওপরে থাকার সম্ভাবনা রয়েছে।</>
+        : <>For the next {formatNumber(d.period_days, language)} days, cash is expected to stay above the reserve of <span className="cp-command-amount">{formatMoney(d.min_cash_reserve, d.currency, language)}</span>.</>
   const cashOutlookDescription = d.incomplete_data
     ? language === 'bn'
-      ? <>এখন হাতে নগদ {formatMoney(d.cash_on_hand, d.currency)}। প্রতিদিনের লেনদেন ও পরিশোধের তথ্য হালনাগাদ রাখুন।</>
-      : <>Current cash on hand is {formatMoney(d.cash_on_hand, d.currency)}. Keep transaction and payment details up to date.</>
+      ? <>এখন হাতে নগদ {formatMoney(d.cash_on_hand, d.currency, language)}। প্রতিদিনের লেনদেন ও পরিশোধের তথ্য হালনাগাদ রাখুন।</>
+      : <>Current cash on hand is {formatMoney(d.cash_on_hand, d.currency, language)}. Keep transaction and payment details up to date.</>
     : hasGap
       ? language === 'bn'
-        ? <>এখন হাতে নগদ {formatMoney(d.cash_on_hand, d.currency)}। আসন্ন বকেয়া পরিশোধ ও ধীরগতির পণ্যে আটকে থাকা অর্থ পর্যালোচনা করুন।</>
-        : <>Current cash on hand is {formatMoney(d.cash_on_hand, d.currency)}. Review upcoming payables and money tied up in slow-moving stock.</>
+        ? <>এখন হাতে নগদ {formatMoney(d.cash_on_hand, d.currency, language)}। আসন্ন বকেয়া পরিশোধ ও ধীরগতির পণ্যে আটকে থাকা অর্থ পর্যালোচনা করুন।</>
+        : <>Current cash on hand is {formatMoney(d.cash_on_hand, d.currency, language)}. Review upcoming payables and money tied up in slow-moving stock.</>
       : language === 'bn'
-        ? <>এখন হাতে নগদ {formatMoney(d.cash_on_hand, d.currency)}। সরবরাহকারীর পাওনা ও ধীরগতির পণ্যের দিকে নজর রাখুন।</>
-        : <>Current cash on hand is {formatMoney(d.cash_on_hand, d.currency)}. Keep monitoring payables and slow-moving stock.</>
+        ? <>এখন হাতে নগদ {formatMoney(d.cash_on_hand, d.currency, language)}। সরবরাহকারীর পাওনা ও ধীরগতির পণ্যের দিকে নজর রাখুন।</>
+        : <>Current cash on hand is {formatMoney(d.cash_on_hand, d.currency, language)}. Keep monitoring payables and slow-moving stock.</>
 
   return (
     <div className="cp-dashboard space-y-6 cp-enter">
@@ -440,8 +442,8 @@ export function DashboardPage(_props: DashboardPageProps) {
             <span className="cp-kpi-icon"><DashboardKpiIcon name="cash" /></span>
             <p className="text-xs font-medium text-slate-500">{bn(language, 'Cash on hand', 'হাতে নগদ')}</p>
           </div>
-          <p className="mt-2 text-xl font-semibold text-[#0d7480] tabular-nums">{formatMoney(d.cash_on_hand, d.currency)}</p>
-          <p className="mt-1 text-xs text-slate-500">{bn(language, 'Reserve')}: {formatMoney(d.min_cash_reserve, d.currency)}</p>
+          <p className="mt-2 text-xl font-semibold text-[#0d7480] tabular-nums">{formatMoney(d.cash_on_hand, d.currency, language)}</p>
+          <p className="mt-1 text-xs text-slate-500">{bn(language, 'Reserve')}: {formatMoney(d.min_cash_reserve, d.currency, language)}</p>
         </div>
 
         <div className="glass-panel cp-card-lift cp-kpi-card rounded-2xl p-5">
@@ -450,7 +452,7 @@ export function DashboardPage(_props: DashboardPageProps) {
             <p className="text-xs font-medium text-slate-500">{bn(language, 'Estimated cash gap (14d)', 'সম্ভাব্য নগদ ঘাটতি (১৪ দিন)')}</p>
           </div>
           <p className={`mt-2 text-xl font-semibold tabular-nums ${hasGap ? 'text-red-700' : 'text-emerald-700'}`}>
-            {formatMoney(d.estimated_cash_gap_vs_reserve, d.currency)}
+            {formatMoney(d.estimated_cash_gap_vs_reserve, d.currency, language)}
           </p>
           <p className="mt-1 text-xs text-slate-500">
             {hasGap && d.gap_date
@@ -464,9 +466,9 @@ export function DashboardPage(_props: DashboardPageProps) {
             <span className="cp-kpi-icon"><DashboardKpiIcon name="inventory" /></span>
             <p className="text-xs font-medium text-slate-500">{bn(language, 'Slow stock', 'ধীরগতির পণ্য')}</p>
           </div>
-          <p className="mt-2 text-xl font-semibold text-amber-700 tabular-nums">{formatMoney(d.slow_stock_value_flagged, d.currency)}</p>
+          <p className="mt-2 text-xl font-semibold text-amber-700 tabular-nums">{formatMoney(d.slow_stock_value_flagged, d.currency, language)}</p>
           <p className="mt-1 text-xs text-slate-500">
-            {bn(language, 'Of')} {formatMoney(d.total_stock_value, d.currency)} {bn(language, 'stock')}
+            {bn(language, 'Of')} {formatMoney(d.total_stock_value, d.currency, language)} {bn(language, 'stock')}
           </p>
         </div>
 
@@ -475,8 +477,8 @@ export function DashboardPage(_props: DashboardPageProps) {
             <span className="cp-kpi-icon"><DashboardKpiIcon name="receivables" /></span>
             <p className="text-xs font-medium text-slate-500">{bn(language, 'Customers owe', 'গ্রাহকের কাছে পাওনা')}</p>
           </div>
-          <p className="mt-2 text-xl font-semibold text-emerald-700 tabular-nums">{formatMoney(d.customers_owe, d.currency)}</p>
-          <p className="mt-1 text-xs text-slate-500">{formatMoney(d.overdue_receivables, d.currency)} {bn(language, 'overdue')}</p>
+          <p className="mt-2 text-xl font-semibold text-emerald-700 tabular-nums">{formatMoney(d.customers_owe, d.currency, language)}</p>
+          <p className="mt-1 text-xs text-slate-500">{formatMoney(d.overdue_receivables, d.currency, language)} {bn(language, 'overdue')}</p>
         </div>
 
         <div className="glass-panel cp-card-lift cp-kpi-card rounded-2xl p-5">
@@ -484,7 +486,7 @@ export function DashboardPage(_props: DashboardPageProps) {
             <span className="cp-kpi-icon"><DashboardKpiIcon name="payables" /></span>
             <p className="text-xs font-medium text-slate-500">{bn(language, 'We owe suppliers', 'সরবরাহকারীর কাছে দেনা')}</p>
           </div>
-          <p className="mt-2 text-xl font-semibold text-slate-900 tabular-nums">{formatMoney(d.we_owe_suppliers, d.currency)}</p>
+          <p className="mt-2 text-xl font-semibold text-slate-900 tabular-nums">{formatMoney(d.we_owe_suppliers, d.currency, language)}</p>
           <p className="mt-1 text-xs text-slate-500">{bn(language, 'Open payables')}</p>
         </div>
       </section>
@@ -503,7 +505,7 @@ export function DashboardPage(_props: DashboardPageProps) {
               </p>
             ) : forecastQuery.isError ? (
               <p role="alert" className="flex h-full items-center justify-center text-sm text-rose-400">
-                {bn(language, 'Unable to load forecast', 'পূর্বাভাস লোড করা যায়নি')}: {forecastQuery.error.message}
+                {bn(language, 'Unable to load forecast', 'পূর্বাভাস লোড করা যায়নি')}: {bn(language, forecastQuery.error.message)}
               </p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
@@ -525,7 +527,7 @@ export function DashboardPage(_props: DashboardPageProps) {
                     tickLine={false}
                     tickMargin={7}
                     tick={{ fontSize: 10, fill: 'var(--ink-muted)' }}
-                    tickFormatter={(value: number) => formatForecastAxisMoney(value, d.currency)}
+                    tickFormatter={(value: number) => formatForecastAxisMoney(value, d.currency, language)}
                   />
                   <Tooltip
                     cursor={{ stroke: 'var(--border-glass)', strokeWidth: 1 }}
@@ -538,7 +540,7 @@ export function DashboardPage(_props: DashboardPageProps) {
                       fontSize: '12px',
                     }}
                     formatter={(value) => [
-                      formatDashboardMoney(String(value ?? 0), d.currency),
+                      formatDashboardMoney(String(value ?? 0), d.currency, language),
                       bn(language, 'Projected Closing Cash'),
                     ]}
                   />
@@ -547,7 +549,7 @@ export function DashboardPage(_props: DashboardPageProps) {
                     stroke="#C69238"
                     strokeDasharray="2 5"
                     label={{
-                      value: `${bn(language, 'Reserve')} ${formatForecastAxisMoney(Number(d.min_cash_reserve), d.currency)}`,
+                      value: `${bn(language, 'Reserve')} ${formatForecastAxisMoney(Number(d.min_cash_reserve), d.currency, language)}`,
                       position: 'insideTopRight',
                       fill: '#D8A64E',
                       fontSize: 10,
@@ -596,14 +598,14 @@ export function DashboardPage(_props: DashboardPageProps) {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-slate-900">
-                      {getPaymentName(payment.label)}
+                      {localizeUnitText(language, localizeDigits(getPaymentName(payment.label), language))}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
                       {bn(language, 'Due', 'পরিশোধের তারিখ')} {payment.due_on ? formatPaymentDate(payment.due_on, language) : ''}
                     </p>
                   </div>
                   <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">
-                    {formatDashboardMoney(payment.amount, d.currency)}
+                    {formatDashboardMoney(payment.amount, d.currency, language)}
                   </span>
                 </div>
               ))
@@ -639,7 +641,7 @@ export function DashboardPage(_props: DashboardPageProps) {
               <div className="cp-readiness-detail">
                 <p className="text-sm text-slate-500">
                   {getDimensionSummary(dim.key, dim.evidence, d.currency, language) ||
-                    bn(language, formatFinancialCopy(dim.summary, d.currency))}
+                    bn(language, formatFinancialCopy(dim.summary, d.currency, language))}
                 </p>
                 <dl className="mt-3 space-y-2 border-t border-[var(--border-glass)] pt-3">
                   {Object.entries(dim.evidence).map(([key, value]) => (
@@ -653,7 +655,7 @@ export function DashboardPage(_props: DashboardPageProps) {
                 </dl>
                 <p className="mt-3 text-xs leading-relaxed text-slate-500">
                   <span className="font-semibold">{bn(language, 'A helpful next step')}</span>
-                  {' '}{getReadinessAction(dim.key, dim.status, language) || bn(language, formatFinancialCopy(dim.improvement_action, d.currency))}
+                  {' '}{getReadinessAction(dim.key, dim.status, language) || bn(language, formatFinancialCopy(dim.improvement_action, d.currency, language))}
                 </p>
               </div>
             </details>

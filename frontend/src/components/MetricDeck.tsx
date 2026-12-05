@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { bn, useAppLanguage } from './LanguageContext'
+import { bn, localizeUnitText, useAppLanguage } from './LanguageContext'
+import { localizeDigits } from '../api'
 
 const assetPathPrefix = '/assets'
 
@@ -93,7 +94,7 @@ export default function MetricDeck({ cards }: { cards: MetricCard[] }) {
             <article
               key={card.chip}
               aria-hidden={!isFront}
-              aria-label={`${bn(language, card.caption)}: ${card.value}`}
+              aria-label={`${bn(language, card.caption)}: ${localizeUnitText(language, localizeDigits(card.value, language))}`}
               className="@container absolute inset-0 overflow-clip rounded-[28px] border border-white/15 shadow-[0_24px_60px_-24px_rgba(22,35,25,0.45)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{
                 backgroundImage: card.gradient,
@@ -115,7 +116,7 @@ export default function MetricDeck({ cards }: { cards: MetricCard[] }) {
                 className="absolute left-[6.94%] top-[4.22%] whitespace-nowrap font-light text-[29.17cqw] leading-[normal] tracking-[-1.75cqw]"
                 style={{ color: ink }}
               >
-                {String(i + 1).padStart(2, '0')}
+                {localizeDigits(String(i + 1).padStart(2, '0'), language)}
               </p>
               <div
                 className="absolute right-[7.5%] top-[6%] flex h-[8.89cqw] w-[27.78cqw] items-center justify-center rounded-full border"
@@ -132,9 +133,9 @@ export default function MetricDeck({ cards }: { cards: MetricCard[] }) {
               <p
                 className="absolute left-[7.5%] right-[19%] top-[71.5%] truncate text-[clamp(1.25rem,9.2cqw,2.2rem)] font-semibold leading-tight tracking-[-0.02em] tabular-nums"
                 style={{ color: ink }}
-                title={card.value}
+                title={localizeUnitText(language, localizeDigits(card.value, language))}
               >
-                {card.value}
+                {localizeUnitText(language, localizeDigits(card.value, language))}
               </p>
               <p
                 className="absolute left-[7.78%] right-[22%] top-[85.11%] truncate text-[5.56cqw] font-normal leading-[normal]"

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, formatMoney } from '../api'
+import { api, formatDate, formatMoney, formatNumber, formatQty, localizeDigits } from '../api'
 import type { BusinessOut } from '../types'
-import { bn, useAppLanguage } from './LanguageContext'
+import { bn, localizeUnit, localizeUnitText, useAppLanguage } from './LanguageContext'
 
 interface GlobalSearchProps {
   business: BusinessOut
@@ -130,18 +130,18 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
       .slice(0, 5)
       .map((item) => ({
         category: 'Financial records',
-        label: `${item.type.replaceAll('_', ' ')} · ${item.date}`,
-        detail: `${formatMoney(item.total, business.currency)}${item.notes ? ` · ${item.notes}` : ` · ${item.items.length} item(s)`}`,
+        label: `${bn(language, item.type.replaceAll('_', ' '))} · ${formatDate(item.date, language, { day: '2-digit', month: '2-digit', year: 'numeric' })}`,
+        detail: `${formatMoney(item.total, business.currency, language)}${item.notes ? ` · ${localizeUnitText(language, localizeDigits(item.notes, language))}` : ` · ${formatNumber(item.items.length, language)} ${bn(language, 'item(s)')}`}`,
         href: '#/ledger',
       }))
     const customers = (customersQuery.data ?? [])
       .filter((person) => isMatch(normalized, `${person.name} ${person.phone ?? ''}`))
       .slice(0, 5)
-      .map((person) => ({ category: 'Customers', label: person.name, detail: person.phone ?? 'Customer record', href: '#/parties' }))
+      .map((person) => ({ category: 'Customers', label: localizeDigits(person.name, language), detail: person.phone ? localizeDigits(person.phone, language) : bn(language, 'Customer record'), href: '#/parties' }))
     const suppliers = (suppliersQuery.data ?? [])
       .filter((person) => isMatch(normalized, `${person.name} ${person.phone ?? ''}`))
       .slice(0, 5)
-      .map((person) => ({ category: 'Suppliers', label: person.name, detail: person.phone ?? 'Supplier record', href: '#/parties' }))
+      .map((person) => ({ category: 'Suppliers', label: localizeDigits(person.name, language), detail: person.phone ? localizeDigits(person.phone, language) : bn(language, 'Supplier record'), href: '#/parties' }))
     const stockByProduct = new Map((inventoryQuery.data?.items ?? []).map((item) => [item.product_id, item]))
     const products = (productsQuery.data ?? [])
       .filter((product) => {
@@ -155,17 +155,17 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
       .map((product) => {
         const stock = stockByProduct.get(product.id)
         const stockDetails = stock
-          ? `${stock.low_stock ? 'Low stock' : stock.slow_stock ? 'Slow stock' : `${stock.on_hand_qty} ${stock.unit} on hand`} · SKU ${product.sku}`
+          ? `${bn(language, stock.low_stock ? 'Low stock' : stock.slow_stock ? 'Slow stock' : 'On hand')}${stock.low_stock || stock.slow_stock ? '' : ` · ${formatQty(stock.on_hand_qty, language)} ${localizeUnit(language, stock.unit)}`} · SKU ${localizeDigits(product.sku, language)}`
           : `SKU ${product.sku} · ${product.kind}`
-        return { category: 'Inventory', label: product.name, detail: stockDetails, href: '#/inventory' }
+        return { category: 'Inventory', label: localizeDigits(product.name, language), detail: localizeUnitText(language, localizeDigits(stockDetails, language)), href: '#/inventory' }
       })
     const businessResult = isMatch(normalized, `${business.name} ${business.vertical} ${business.currency}`)
-      ? [{ category: 'Businesses', label: business.name, detail: `${business.vertical} · ${business.currency}`, href: '#/profile' }]
+      ? [{ category: 'Businesses', label: localizeDigits(business.name, language), detail: `${bn(language, business.vertical)} · ${business.currency}`, href: '#/profile' }]
       : []
     const advisorHistory = (advisorHistoryQuery.data ?? [])
       .filter((log) => isMatch(normalized, `${log.question} ${log.answer} ${log.created_at}`))
       .slice(0, 4)
-      .map((log) => ({ category: 'Advisor history', label: log.question, detail: log.created_at.slice(0, 10), href: '#/advisor' }))
+      .map((log) => ({ category: 'Advisor history', label: localizeUnitText(language, localizeDigits(log.question, language)), detail: formatDate(log.created_at.slice(0, 10), language, { day: '2-digit', month: '2-digit', year: 'numeric' }), href: '#/advisor' }))
     const actions = QUICK_ACTIONS.filter((item) =>
       isMatch(normalized, `${item.label} ${item.detail} ${bn(language, item.label)} ${bn(language, item.detail)}`),
     )
@@ -266,7 +266,7 @@ export function GlobalSearch({ business }: GlobalSearchProps) {
                         onClick={() => selectResult(result)}
                       >
                         <span className="cp-search-result-icon"><SearchGlyph kind={categoryIcon(category)} /></span>
-                        <span className="cp-search-result-copy"><span>{bn(language, result.label)}</span><small>{bn(language, result.detail)}</small></span>
+                        <span className="cp-search-result-copy"><span>{localizeUnitText(language, bn(language, result.label))}</span><small>{localizeUnitText(language, bn(language, result.detail))}</small></span>
                       </button>
                     )
                   })}
