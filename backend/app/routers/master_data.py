@@ -304,6 +304,7 @@ def create_product_with_initial_stock(
                     supplier_id=payload.supplier_id,
                     date=payload.date or dt.date.today(),
                     due_date=payload.due_date,
+                    notes=payload.notes,
                     paid_amount=payload.paid_amount,
                     discount=payload.discount,
                     idempotency_key=payload.idempotency_key,
